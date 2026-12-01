@@ -38,7 +38,7 @@
     "@clerk/nextjs": "^7.4.3",
     "@googlemaps/js-api-loader": "^2.1.1",
     "@libsql/client": "^0.18.0",
-    "@opennextjs/cloudflare": "1.20.15",
+    "@opennextjs/cloudflare": "1.20.19",
     "@sentry/browser": "11.10.0",
     "@sentry/cloudflare": "11.10.0",
     "@sentry/core": "11.10.0",
