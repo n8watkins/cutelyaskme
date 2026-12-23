@@ -122,12 +122,12 @@ Pages behind sign-in are not covered end to end yet, because the placeholder Cle
 Lint, types, unit tests (plus migrations against an empty database), the build with its bundle-size check, and the Worker build (binding types, OpenNext build and a dry-run bundle) run as parallel jobs, and Playwright runs once per browser engine (Chromium desktop and mobile, WebKit mobile).
 A docs-only change skips them, and a dev-dependency-only change skips the end-to-end jobs (see release-kit's CI lanes).
 `CI result` is the one required check.
-The release-kit workflows also check every commit message and pull request title (`Commit messages`) and scan the lock file with OSV (`Security scan`, weekly and when the lock file changes).
+The release-kit workflow also checks every commit message and pull request title (`Commit messages`).
 
-### Releases
+### Commits
 
-Commits follow Conventional Commits, and [release-kit](https://github.com/n8watkins/release-kit) turns them into versions, `CHANGELOG.md` and GitHub Releases.
-See [`RELEASING.md`](./RELEASING.md).
+Commits follow Conventional Commits, checked by [release-kit](https://github.com/n8watkins/release-kit).
+The site cuts no versioned releases: it is on release-kit's light level, and `CHANGELOG.md` keeps the earlier versions.
 
 ### Database schema
 

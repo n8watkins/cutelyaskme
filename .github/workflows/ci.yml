@@ -11,7 +11,7 @@ on:
   push:
     branches: [main]
   pull_request:
-  workflow_dispatch: # the release train runs it on its release commit
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -27,7 +27,7 @@ env:
 jobs:
   changes:
     name: What changed
-    uses: n8watkins/release-kit/.github/workflows/changes.yml@v2.10.1
+    uses: n8watkins/release-kit/.github/workflows/changes.yml@v3.0.1
 
   # A kit-only update (Dependabot, or a re-run of apply): about a minute.
   kit:
