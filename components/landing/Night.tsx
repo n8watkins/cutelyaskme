@@ -1,5 +1,6 @@
 "use client";
 
+import { useLayoutEffect, useRef } from "react";
 import { ideaById, type IdeaId } from "@/lib/landing-ideas";
 import { sheet } from "./ui";
 
@@ -14,8 +15,15 @@ type NightProps = {
 
 /** The plan, told one stop at a time as the sun goes down. */
 export function Night({ stops, loved, active, onGo }: NightProps) {
+  const card = useRef<HTMLDivElement>(null);
+  // The next stop starts at its name, not where the last one was scrolled to.
+  useLayoutEffect(() => {
+    if (card.current) card.current.scrollTop = 0;
+  }, [active]);
+
   return (
-    <div className={`${sheet} mx-auto w-full max-w-md p-5 pt-4 lg:mx-0`}>
+    // Scrolls inside itself where it can't all fit, as on a phone held sideways.
+    <div ref={card} className={`${sheet} mx-auto w-full max-w-md overflow-x-hidden overflow-y-auto p-5 pt-4 lg:mx-0`}>
       <div role="group" aria-label="Stops" className="relative grid grid-cols-3">
         <span aria-hidden className="absolute left-[16.6%] right-[16.6%] top-[0.95rem] h-1 rounded-full bg-petal" />
         <span

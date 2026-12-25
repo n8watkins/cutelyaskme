@@ -7,14 +7,14 @@ import {
   BEST_PARTS, DEFAULT_NIGHT, IDEAS, planNight, readDateType,
   type BestPartId, type GiftId, type IdeaId,
 } from "@/lib/landing-ideas";
-import { NOTE_LIMIT } from "@/lib/wishes";
+import { IDEA_LIMIT, joinIdeas } from "@/lib/wishes";
 import { AskCard } from "./AskCard";
 import { Booth } from "./Booth";
 import { IdeaDeck } from "./IdeaDeck";
 import { Keepsake } from "./Keepsake";
 import { Night } from "./Night";
 import { developFrame, framesFromArt, type FilterId } from "./photos";
-import { chip, display, field, flight, half, lastPanel, lead, panel, primary, quiet, scene, secondary, sheet, title } from "./ui";
+import { chip, display, field, flight, half, lastPanel, lead, legible, panel, primary, quiet, scene, secondary, sheet, title } from "./ui";
 import { useScrollWorld } from "./useScrollWorld";
 import type { ScrollState, World } from "./world/world";
 
@@ -26,6 +26,9 @@ export type LandingProps = {
   /** Where picks are sent. Null keeps them on the page. */
   wishes?: string | null;
 };
+
+/** One save, and which answers it carried. */
+type Save = { body: string; ideas: string[]; vote: GiftId | null };
 
 const BOOTH = 4;
 const toneOf = ({ index, t, local }: ScrollState) =>
@@ -40,6 +43,7 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
   const still = useHydratedReducedMotion();
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
+  const view = useRef<HTMLDivElement>(null);
   const world = useRef<World | null>(null);
   const [stage, setStage] = useState<"waiting" | "live" | "flat">("waiting");
   const [run, setRun] = useState(0);
@@ -47,15 +51,15 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
   const [picks, setPicks] = useState<{ id: IdeaId; yes: boolean }[]>([]);
   const [bestPart, setBestPart] = useState<BestPartId | null>(null);
   const [draft, setDraft] = useState("");
-  const [note, setNote] = useState("");
-  const [savedNote, setSavedNote] = useState("");
+  const [ideas, setIdeas] = useState<string[]>([]);
+  const [saved, setSaved] = useState<Save | null>(null);
   const [failed, setFailed] = useState(false);
   const [name, setName] = useState("");
   const [stop, setStop] = useState(0);
   const [near, setNear] = useState(0);
   const [film, setFilm] = useState<FilterId>("disposable");
   const [taken, setTaken] = useState<{ night: string; frames: HTMLCanvasElement[] } | null>(null);
-  const [own, setOwn] = useState<HTMLCanvasElement[] | null>(null);
+  const [own, setOwn] = useState<HTMLCanvasElement[]>([]);
   const [gift, setGift] = useState<GiftId>("locket");
   const [words, setWords] = useState("");
   const [vote, setVote] = useState<GiftId | null>(null);
@@ -68,7 +72,9 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
   const type = readDateType(loved);
   const who = name.trim();
   const nightKey = night.join();
-  const frames = own ?? taken?.frames ?? null;
+  const idea = ideas.at(-1);
+  const shots = taken?.frames ?? null;
+  const frames = useMemo(() => (own.length ? [...own, ...(shots ?? []).slice(own.length)] : shots), [own, shots]);
 
   // ——— The island ———
 
@@ -82,7 +88,8 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
   useEffect(() => {
     let live = true;
     const node = canvas.current;
-    if (!node) return;
+    // The second check is for the build: it knows a server never gets past it, and leaves the 3D out of there.
+    if (!node || typeof window === "undefined") return;
     const family = getComputedStyle(document.body).fontFamily;
     const watcher = new ResizeObserver(() => world.current?.resize());
     // A phone can take its graphics memory back while the page is in the
@@ -99,7 +106,9 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
         if (run > 3 || !document.createElement("canvas").getContext("webgl2")) throw new Error("No WebGL");
         const [{ World }] = await Promise.all([import("./world/world"), document.fonts.load(`800 40px ${family}`).catch(() => [])]);
         if (!live) return;
-        const made = new World(node, () => scroll.current, matchMedia("(prefers-reduced-motion: reduce)").matches, family);
+        const made = new World(node, view.current ?? node, () => scroll.current, matchMedia("(prefers-reduced-motion: reduce)").matches, family);
+        await made.build();
+        if (!live) return made.dispose();
         world.current = made;
         made.start();
         watcher.observe(node);
@@ -133,7 +142,7 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
   useEffect(() => world.current?.setGift(gift), [gift, stage]);
   useEffect(() => world.current?.setEngraving(words), [words, stage]);
   useEffect(() => {
-    if (frames) world.current?.setPhoto(developFrame(frames[own ? 0 : 3], film, 3));
+    if (frames) world.current?.setPhoto(developFrame(frames[own.length ? 0 : 3], film, 3));
   }, [frames, film, own, stage]);
 
   // The booth takes its pictures on the walk over.
@@ -152,38 +161,57 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
 
   // ——— What people want ———
 
-  const wish = useRef({ id: "", body: "", sent: "", swipes: 0 });
-  const send = useCallback(async () => {
-    const { body, sent } = wish.current;
-    if (!wishes || !body || body === sent) return;
-    wish.current.sent = body;
-    // keepalive lets the last one finish while the page is closing.
-    const ok = await fetch(wishes, { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true })
-      .then((answer) => answer.ok, () => false);
-    setFailed(!ok);
-    if (ok) {
-      const words = (JSON.parse(body) as { note: string | null }).note ?? "";
-      setSavedNote(words);
-      setDraft((now) => (now.trim() === words ? "" : now));
-    } else if (wish.current.sent === body) {
-      // The next answer, or leaving the page, tries again.
-      wish.current.sent = "";
+  const wish = useRef({ id: "", next: null as Save | null, sent: "", busy: false, swipes: 0, round: null as { loved: IdeaId[]; passed: IdeaId[] } | null });
+  const send = useCallback(async (leaving = false) => {
+    const held = wish.current;
+    // One at a time, so a save stuck on a weak signal can't land on top of a newer one.
+    if (!wishes || (held.busy && !leaving)) return;
+    held.busy = true;
+    while (held.next && held.next.body !== held.sent) {
+      const save = held.next;
+      held.sent = save.body;
+      // keepalive lets the last one finish while the page is closing.
+      const ok = await fetch(wishes, { method: "POST", headers: { "Content-Type": "application/json" }, body: save.body, keepalive: true })
+        .then((answer) => answer.ok, () => false);
+      if (held.sent !== save.body) {
+        // A newer one went out as the visitor left. This one may have landed after it, so send that again.
+        held.sent = "";
+      } else if (ok) {
+        setFailed(false);
+        setSaved(save);
+        setDraft((now) => (now.trim() === save.ideas.at(-1) ? "" : now));
+      } else {
+        // The next answer, or leaving the page, tries again.
+        held.sent = "";
+        if (held.next?.body === save.body) {
+          setFailed(true);
+          break;
+        }
+      }
     }
+    held.busy = false;
   }, [wishes]);
   useEffect(() => {
-    if (picks.length === 0 && !bestPart && !vote && !note) return;
     const held = wish.current;
-    held.id ||= crypto.randomUUID();
-    held.body = JSON.stringify({ id: held.id, loved, passed, bestPart, gift: vote, note: note || null });
     // Halfway through the deck there's more to come. An answer goes right away.
     const swiping = held.swipes !== picks.length && picks.length < IDEAS.length;
     held.swipes = picks.length;
-    const wait = window.setTimeout(send, swiping ? 8000 : 250);
+    // After "Start over", the finished round counts until the next one is finished.
+    if (picks.length === IDEAS.length) held.round = null;
+    const round = held.round ?? { loved, passed };
+    if (round.loved.length + round.passed.length + ideas.length === 0 && !bestPart && !vote) {
+      // They took it all back.
+      held.next = null;
+      return;
+    }
+    held.id ||= crypto.randomUUID();
+    held.next = { body: JSON.stringify({ id: held.id, ...round, bestPart, gift: vote, note: joinIdeas(ideas) || null }), ideas, vote };
+    const wait = window.setTimeout(() => send(), swiping ? 8000 : 250);
     return () => window.clearTimeout(wait);
-  }, [picks, loved, passed, bestPart, vote, note, send]);
+  }, [picks, loved, passed, bestPart, vote, ideas, send]);
   useEffect(() => {
     const leave = () => {
-      if (document.hidden) send();
+      if (document.hidden) send(true);
     };
     document.addEventListener("visibilitychange", leave);
     return () => document.removeEventListener("visibilitychange", leave);
@@ -191,12 +219,23 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
 
   // ——— Turning the island by hand ———
 
+  // Zoomed in, a finger moves the view instead of the cards and the island. A hair
+  // of zoom is an accident, and swiping should still work.
+  useEffect(() => {
+    const lens = window.visualViewport;
+    const look = () => root.current?.toggleAttribute("data-zoomed", (lens?.scale ?? 1) > 1.15);
+    lens?.addEventListener("resize", look);
+    return () => lens?.removeEventListener("resize", look);
+  }, []);
+
   const hold = useRef<{ id: number; x: number; y: number; from: number; far: boolean } | null>(null);
   const onControl = (target: EventTarget) => (target as Element).closest("a, button, input, textarea, label, figure, [data-idea-card], [data-sheet]");
   const grab = (event: PointerEvent) => {
     if (event.button === 0 && !onControl(event.target)) hold.current = { id: event.pointerId, x: event.clientX, y: event.clientY, from: event.clientX, far: false };
   };
   const turn = (event: PointerEvent) => {
+    // The mouse button came up over the header or outside the window.
+    if (!event.buttons) hold.current = null;
     const held = hold.current;
     if (held?.id !== event.pointerId) return;
     if (Math.abs(event.clientX - held.from) > 8) held.far = true;
@@ -246,6 +285,8 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
   return (
     <div ref={root} data-tone="day" className="group relative overflow-x-clip text-ink">
       <div aria-hidden className="fixed inset-x-0 top-0 -z-10 h-lvh bg-[linear-gradient(#a9dcff,#dff1ff_52%,#fff3f7)] transition-colors duration-700 group-data-[tone=night]:bg-[linear-gradient(#141b4d,#2c2f78_52%,#5a4796)]">
+        {/* As tall as the screen with the browser's own bars on it, where the canvas is taller. */}
+        <div ref={view} className="invisible absolute h-svh" />
         <canvas key={run} ref={canvas} className={`block size-full transition-opacity duration-700 ${stage === "live" ? "opacity-100" : "opacity-0"}`} />
         {stage === "flat" ? (
           // eslint-disable-next-line @next/next/no-img-element -- static art; next/image adds an inline style the CSP blocks
@@ -253,24 +294,30 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
         ) : null}
       </div>
 
-      <header className="fixed inset-x-0 top-0 z-30 flex items-center justify-between px-5 pt-[max(0.5rem,env(safe-area-inset-top))] transition-colors duration-500 group-data-[tone=night]:text-white sm:px-8 lg:px-[6vw] lg:pt-4">
+      <header className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between px-5 pt-[max(0.5rem,env(safe-area-inset-top))] transition-colors duration-500 group-data-[tone=night]:text-white sm:px-8 lg:px-[6vw] lg:pt-4">
         {/* Keeps the name readable over whatever the island is doing behind it. */}
-        <span aria-hidden className="absolute inset-x-0 top-0 -z-10 h-24 bg-linear-to-b from-white/60 to-transparent transition-opacity duration-500 group-data-[tone=night]:opacity-0" />
-        <span aria-hidden className="absolute inset-x-0 top-0 -z-10 h-24 bg-linear-to-b from-[#141b4d]/75 to-transparent opacity-0 transition-opacity duration-500 group-data-[tone=night]:opacity-100" />
-        <a href="#build" className="flex min-h-11 items-center text-lg font-black tracking-[-0.02em] outline-none focus-visible:underline">
+        <span aria-hidden className="absolute inset-x-0 top-0 -z-10 h-17 bg-linear-to-b from-white/70 to-transparent transition-opacity duration-500 group-data-[tone=night]:opacity-0" />
+        <span aria-hidden className="absolute inset-x-0 top-0 -z-10 h-17 bg-linear-to-b from-[#141b4d]/90 to-transparent opacity-0 transition-opacity duration-500 group-data-[tone=night]:opacity-100" />
+        <a href="#build" className="pointer-events-auto flex min-h-11 items-center text-lg font-black tracking-[-0.02em] outline-none focus-visible:underline">
           Cutely Ask Me
         </a>
-        <nav aria-label="Main" className="flex items-center gap-1">
-          <a href={`${site}/dashboard`} className={`${quiet} px-2`}>Sign in</a>
+        <nav aria-label="Main" className="pointer-events-auto flex items-center gap-1">
+          {/* In rem, so it also makes room for a visitor's larger text. */}
+          <a href={WAITLIST_URL} className={`${quiet} px-3 max-[20rem]:hidden`}>Waitlist</a>
+          <a href={`${site}/dashboard`} className={`${quiet} -mr-3 px-3 whitespace-nowrap`}>Sign in</a>
         </nav>
       </header>
 
-      <main id="main" onPointerDown={grab} onPointerMove={turn} onPointerUp={letGo} onPointerCancel={letGo} className="touch-pan-y">
+      <main id="main" onPointerDown={grab} onPointerMove={turn} onPointerUp={letGo} onPointerCancel={letGo} className="touch-pan-y touch-pinch-zoom group-data-zoomed:touch-auto">
         <section id="build" data-scene aria-labelledby="build-title" className={`${scene} ${flight}`}>
-          <div data-panel className={`${panel} justify-between lg:max-w-[33rem] lg:justify-center lg:gap-10`}>
+          <div data-panel className={`${panel} justify-between gap-6 lg:max-w-[33rem] lg:justify-center lg:gap-10`}>
             <div className="text-center lg:text-left">
               <h1 id="build-title" className={display}>Build your perfect date.</h1>
-              <p className={`${lead} mx-auto mt-3 max-w-[21rem] lg:mx-0 lg:max-w-md`}>Swipe the ideas you love. Each one lands on your island.</p>
+              <p className={`${lead} ${legible} mt-3`}>
+                The cute way to ask someone out.
+                <br />
+                Swipe the ideas you love.
+              </p>
             </div>
             <IdeaDeck
               art={art}
@@ -279,8 +326,14 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
               still={still}
               onChoose={(id, yes) => setPicks((all) => [...all, { id, yes }])}
               onUndo={() => setPicks((all) => all.slice(0, -1))}
-              onRestart={() => setPicks([])}
-              onDone={() => goTo("reflect")}
+              onRestart={() => {
+                wish.current.round = { loved, passed };
+                setPicks([]);
+              }}
+              onDone={() => {
+                goTo("reflect");
+                document.querySelector<HTMLElement>("#reflect h2")?.focus({ preventScroll: true });
+              }}
             />
           </div>
         </section>
@@ -288,7 +341,7 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
         <section id="reflect" data-scene aria-label="What your picks say" className={`${scene} ${flight}`}>
           <div data-panel className={`${panel} justify-end lg:ml-auto lg:max-w-[33rem] lg:justify-center`}>
             <div className="pb-[9svh] text-center lg:pb-0 lg:text-left">
-              <h2 className={title}>{picks.length ? type.title : "Every pick says something."}</h2>
+              <h2 tabIndex={-1} className={`${title} outline-none`}>{picks.length ? type.title : "Every pick says something."}</h2>
               <p className={`${lead} mx-auto mt-4 max-w-[22rem] lg:mx-0 lg:max-w-md`}>
                 {picks.length ? type.body : "Go back up and swipe a few. The island will tell you what kind of date you like."}
               </p>
@@ -323,24 +376,24 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
                   const words = draft.trim();
                   if (!words) return;
                   setFailed(false);
-                  setNote(words);
-                  if (words === note) send();
-                  if (!wishes) setDraft("");
+                  if (words === idea) send();
+                  else setIdeas((all) => [...all, words]);
+                  if (!wishes || (words === idea && saved?.ideas === ideas)) setDraft("");
                   world.current?.releaseLantern();
                 }}
               >
-                <label htmlFor="missing" className="block font-extrabold">What&apos;s missing from the island?</label>
-                <div className="mt-2 grid grid-cols-[1fr_auto] gap-2">
-                  <input id="missing" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={NOTE_LIMIT} autoComplete="off" enterKeyHint="send" placeholder="Roller skating…" className={`${field} min-w-0`} />
+                <label htmlFor="missing" className="block text-balance font-extrabold">What&apos;s missing from the island?</label>
+                <div className="mt-2 flex flex-wrap justify-center gap-2 lg:justify-start">
+                  <input id="missing" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={IDEA_LIMIT} autoComplete="off" enterKeyHint="send" placeholder="Roller skating…" className={`${field} min-w-0 flex-1 basis-32`} />
                   <button type="submit" className={`${primary} px-5`}>Send</button>
                 </div>
-                <p role="status" className="mt-2 min-h-5 text-sm font-bold text-muted">
-                  {!note
+                <p role="status" className="mt-2 min-h-5 text-balance text-sm font-bold break-words text-muted">
+                  {!idea
                     ? "We read these. Leave names out of it."
                     : !wishes
                       ? "Thank you. This preview doesn't save it."
-                      : savedNote === note
-                        ? `Thank you. “${note}” is on our list.`
+                      : saved?.ideas === ideas
+                        ? `Thank you. “${idea}” is on our list.`
                         : failed
                           ? "That didn't go through. Press Send to try again."
                           : "Sending…"}
@@ -356,9 +409,9 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
           </div>
         </section>
 
-        <section id="night" data-scene aria-labelledby="night-title" className={`${scene} ${flight} h-[430svh]`}>
+        <section id="night" data-scene data-panel aria-labelledby="night-title" className={`${scene} ${flight} h-[430svh]`}>
           <div className={`${panel} sticky top-0 h-svh min-h-0 justify-between lg:max-w-[33rem] lg:justify-center lg:gap-8`}>
-            <h2 id="night-title" className={`${title} text-center transition-colors duration-500 group-data-[tone=night]:text-white lg:text-left`}>
+            <h2 id="night-title" className={`${title} ${legible} text-center transition-colors duration-500 group-data-[tone=night]:text-white lg:text-left`}>
               {who ? `Your night with ${who}.` : "Here's your night."}
             </h2>
             <Night stops={night} loved={loved} active={stop} onGo={(i) => goTo("night", [0.06, 0.5, 0.94][i])} />
@@ -374,7 +427,9 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
               fontFamily={font}
               filter={film}
               onFilter={setFilm}
-              onOwnPhotos={setOwn}
+              own={own.length}
+              onOwnPhotos={(added) => setOwn((mine) => [...mine, ...added].slice(-4))}
+              onClear={() => setOwn([])}
               onSave={save}
             />
           </div>
@@ -386,10 +441,13 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
               gift={gift}
               words={words}
               vote={vote}
+              failed={failed && saved?.vote !== vote}
               onGift={setGift}
               onWords={setWords}
               onVote={(id) => {
+                setFailed(false);
                 setVote(id);
+                if (id === vote) send();
                 navigator.vibrate?.(14);
               }}
             />
@@ -400,12 +458,12 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
           <div data-panel className={`${lastPanel} text-center lg:max-w-[33rem] lg:justify-center lg:text-left`}>
             <h2 id="close-title" className={display}>{who ? `Take ${who} for real.` : "So, who are you taking?"}</h2>
             <p className={`${lead} mx-auto mt-3 max-w-[23rem] lg:mx-0 lg:max-w-md`}>
-              You ask, they pick the mood, and you plan it together with real places near you.
+              You ask, they pick the mood, and you plan the real spots near you.
             </p>
             <div className="mx-auto mt-6 grid w-full max-w-sm gap-3 lg:mx-0">
-              <a href={WAITLIST_URL} className={primary}>Join the waitlist</a>
+              <a href={WAITLIST_URL} className={`${primary} px-5`}>Join the waitlist</a>
               <div className="grid grid-cols-2 gap-3">
-                <a href={`${site}${DEMO_ASK_PATH}`} className={half}>Try the demo</a>
+                <a href={`${site}${DEMO_ASK_PATH}`} target="_blank" className={half}>Try the demo</a>
                 <button type="button" disabled={stage !== "live"} onClick={() => world.current && save(world.current.takeIsland(), "my-date-island.png")} className={half}>
                   Save my island
                 </button>
@@ -434,7 +492,9 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
           className="fixed inset-0 m-0 flex h-dvh max-h-none w-screen max-w-none flex-col items-center justify-center gap-4 bg-ink/85 p-6 text-white backdrop:bg-transparent"
           onClose={() => setKeep(null)}
           onClick={(event) => {
-            if (!(event.target instanceof HTMLImageElement)) setKeep(null);
+            // Closing it, not just removing it, gives the focus back to the button that opened it.
+            // An autoFocus on Close would undo that.
+            if (!(event.target instanceof HTMLImageElement)) event.currentTarget.close();
           }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- a picture made on this page */}
@@ -443,7 +503,7 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
             <span className="pointer-fine:hidden">Press and hold the picture to save it.</span>
             <span className="hidden pointer-fine:inline">Right-click the picture to save it.</span>
           </p>
-          <button type="button" autoFocus className={secondary}>Close</button>
+          <button type="button" className={`${secondary} px-6`}>Close</button>
         </dialog>
       ) : null}
     </div>

@@ -9,14 +9,17 @@ type KeepsakeProps = {
   gift: GiftId;
   words: string;
   vote: GiftId | null;
+  /** The vote was refused or never arrived. */
+  failed: boolean;
   onGift: (id: GiftId) => void;
   onWords: (words: string) => void;
   onVote: (id: GiftId) => void;
 };
 
 /** Nothing here is on sale. The vote decides what gets made first. */
-export function Keepsake({ gift, words, vote, onGift, onWords, onVote }: KeepsakeProps) {
+export function Keepsake({ gift, words, vote, failed, onGift, onWords, onVote }: KeepsakeProps) {
   const shown = GIFTS.find((one) => one.id === gift)!;
+  const counted = vote === gift && !failed;
   return (
     <div className="flex flex-1 flex-col justify-end lg:max-w-[31rem] lg:justify-center">
       <h2 id="gift-title" className={`${title} mb-4 text-center [@media(max-height:700px)]:sr-only lg:mb-8 lg:text-left`}>Then hold on to it.</h2>
@@ -51,10 +54,12 @@ export function Keepsake({ gift, words, vote, onGift, onWords, onVote }: Keepsak
             className={field}
           />
         </label>
-        <button type="button" onClick={() => onVote(gift)} aria-pressed={vote === gift} className={`${primary} mt-3 w-full`}>
-          {vote === gift ? "Noted. Thank you!" : "I'd buy this one"}
+        <button type="button" onClick={() => onVote(gift)} aria-pressed={counted} className={`${primary} mt-3 w-full px-5`}>
+          {counted ? "Noted. Thank you!" : "I'd buy this one"}
         </button>
-        <p className="mt-2.5 text-center text-sm font-bold text-muted">Not on sale yet. We&apos;re counting votes.</p>
+        <p role="status" className="mt-2.5 text-center text-sm font-bold text-muted">
+          {vote === gift && failed ? "That didn't go through. Tap it again to send it." : "Not on sale yet. We're counting votes."}
+        </p>
       </div>
     </div>
   );

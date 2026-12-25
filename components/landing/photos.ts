@@ -116,19 +116,24 @@ export function developFrame(source: CanvasImageSource, id: FilterId, frame = 0)
   return canvas;
 }
 
-/** Four frames, one print. Draws into `sheet` so the picture on screen is the one that saves. */
-export function developSheet(sheet: HTMLCanvasElement, frames: readonly CanvasImageSource[], id: FilterId, caption: string, fontFamily: string) {
+/** Up to four frames, each on its film. The slow half, so only when a picture or the film changes. */
+export function developFrames(frames: readonly CanvasImageSource[], id: FilterId): HTMLCanvasElement[] {
+  return frames.slice(0, 4).map((source, i) => {
+    const canvas = developFrame(source, id, i);
+    if (id === "disposable" && i === 3) stamp(canvas, new Date());
+    return canvas;
+  });
+}
+
+/** Developed frames, one print. Draws into `sheet` so the picture on screen is the one that saves. */
+export function printSheet(sheet: HTMLCanvasElement, developed: readonly HTMLCanvasElement[], id: FilterId, caption: string, fontFamily: string) {
   sheet.width = SHEET.width;
   sheet.height = SHEET.height;
   const ctx = sheet.getContext("2d")!;
   const look = LOOKS[id];
   ctx.fillStyle = look.paper;
   ctx.fillRect(0, 0, SHEET.width, SHEET.height);
-  frames.slice(0, 4).forEach((source, i) => {
-    const canvas = developFrame(source, id, i);
-    if (id === "disposable" && i === 3) stamp(canvas, new Date());
-    ctx.drawImage(canvas, GAP + (i % 2) * (FRAME + GAP), GAP + Math.floor(i / 2) * (FRAME + GAP));
-  });
+  developed.forEach((frame, i) => ctx.drawImage(frame, GAP + (i % 2) * (FRAME + GAP), GAP + Math.floor(i / 2) * (FRAME + GAP)));
   ctx.fillStyle = look.ink;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";

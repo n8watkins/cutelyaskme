@@ -35,11 +35,17 @@ type EvasiveNoButtonProps = {
   onAttempt: () => void;
   onCommentary: (message: string) => void;
   /**
-   * The box the No button must stay inside, centred on the Yes button (the
-   * button's positioned parent). Without it the button may roam a little
-   * outside its parent, which the full-page invite has room for.
+   * Keeps the No button inside its positioned parent, with the Yes button at
+   * its centre. Without it the button may roam a little outside, which the
+   * full-page invite has room for.
    */
-  boundsRef?: RefObject<HTMLElement | null>;
+  bounded?: boolean;
+};
+
+/** How far the centre of No rests from the centre of Yes. */
+type Reach = Point & {
+  /** False where the parent is too narrow for the two side by side. */
+  beside: boolean;
 };
 
 function clamp(value: number, min: number, max: number) {
@@ -49,8 +55,8 @@ function clamp(value: number, min: number, max: number) {
 function getDodgeHalfSize(
   yesButtonRef: RefObject<HTMLButtonElement | null>,
   noButton: HTMLButtonElement | null,
-  bounds?: HTMLElement | null,
-) {
+  bounded: boolean,
+): Reach {
   const yesRect = yesButtonRef.current?.getBoundingClientRect();
   const noRect = noButton?.getBoundingClientRect();
   const halfSize = {
@@ -63,16 +69,22 @@ function getDodgeHalfSize(
       (noRect?.height ?? FALLBACK_NO_HALF_SIZE.y * 2) / 2 +
       CONTROL_GAP,
   };
-  if (!bounds) return halfSize;
+  // Found from the button, because a ref on the parent isn't set yet when the
+  // first position is worked out.
+  const boundsRect = bounded
+    ? noButton?.parentElement?.offsetParent?.getBoundingClientRect()
+    : undefined;
+  if (!boundsRect) return { ...halfSize, beside: true };
 
   // Keep the whole button inside the bounds: its centre may travel at most
   // half the bounds minus half the button.
-  const boundsRect = bounds.getBoundingClientRect();
   const noWidth = noRect?.width ?? FALLBACK_NO_HALF_SIZE.x * 2;
   const noHeight = noRect?.height ?? FALLBACK_NO_HALF_SIZE.y * 2;
+  const x = Math.max(0, Math.min(halfSize.x, (boundsRect.width - noWidth) / 2));
   return {
-    x: Math.max(0, Math.min(halfSize.x, (boundsRect.width - noWidth) / 2)),
+    x,
     y: Math.max(0, Math.min(halfSize.y, (boundsRect.height - noHeight) / 2)),
+    beside: x === halfSize.x,
   };
 }
 
@@ -113,7 +125,15 @@ function findPerimeterTarget(
   };
 }
 
-function choosePerimeterDodgeTarget(currentPosition: Point, halfSize: Point) {
+function choosePerimeterDodgeTarget(currentPosition: Point, halfSize: Reach): Point {
+  // No room beside Yes, so it hops between below and above it.
+  if (!halfSize.beside) {
+    return {
+      x: (Math.random() * 2 - 1) * halfSize.x,
+      y: currentPosition.y > 0 ? -halfSize.y : halfSize.y,
+    };
+  }
+
   const origin = {
     x: clamp(currentPosition.x, -halfSize.x, halfSize.x),
     y: clamp(currentPosition.y, -halfSize.y, halfSize.y),
@@ -153,19 +173,19 @@ export function EvasiveNoButton({
   yesButtonRef,
   onAttempt,
   onCommentary,
-  boundsRef,
+  bounded = false,
 }: EvasiveNoButtonProps) {
   const reduceMotion = useHydratedReducedMotion();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [position, setPosition] = useState<Point>(INITIAL_POSITION);
   // With bounds, move the resting spot inside them before the first paint
   // (no spring), measured from the real button sizes.
-  const [settled, setSettled] = useState(!boundsRef);
+  const [settled, setSettled] = useState(!bounded);
   useLayoutEffect(() => {
-    if (!boundsRef) return;
-    const halfSize = getDodgeHalfSize(yesButtonRef, buttonRef.current, boundsRef.current);
-    setPosition({ x: -halfSize.x, y: 0 });
-  }, [boundsRef, yesButtonRef]);
+    if (!bounded) return;
+    const halfSize = getDodgeHalfSize(yesButtonRef, buttonRef.current, bounded);
+    setPosition(halfSize.beside ? { x: -halfSize.x, y: 0 } : { x: 0, y: halfSize.y });
+  }, [bounded, yesButtonRef]);
   // Runs after the instant move above has rendered; dodges spring from here.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- flips once after the instant settle
@@ -196,7 +216,7 @@ export function EvasiveNoButton({
     setPosition((currentPosition) =>
       choosePerimeterDodgeTarget(
         currentPosition,
-        getDodgeHalfSize(yesButtonRef, buttonRef.current, boundsRef?.current),
+        getDodgeHalfSize(yesButtonRef, buttonRef.current, bounded),
       ),
     );
   }

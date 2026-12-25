@@ -3,7 +3,9 @@ import { BEST_PARTS, GIFTS, IDEA_IDS, type BestPartId, type GiftId, type IdeaId 
 // What the landing page may tell us, and nothing else. Everything but the note
 // has to be an id we already know, so the table can't fill up with junk.
 
-export const NOTE_LIMIT = 240;
+/** One idea in the visitor's own words, and all the ideas of one visit together. */
+export const IDEA_LIMIT = 240;
+export const NOTE_LIMIT = 1_500;
 
 export type Wish = {
   id: string;
@@ -48,4 +50,10 @@ export function parseWish(input: unknown): Wish | null {
 
   if (loved.length + passed.length === 0 && !bestPart && !gift && !note) return null;
   return { id: raw.id, loved, passed, bestPart, gift, note: note || null };
+}
+
+/** The ideas of one visit as one note. The oldest give way if there are more than the server takes. */
+export function joinIdeas(ideas: readonly string[]): string {
+  const note = ideas.join(" / ");
+  return note.length > NOTE_LIMIT ? joinIdeas(ideas.slice(1)) : note;
 }

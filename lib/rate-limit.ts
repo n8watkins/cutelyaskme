@@ -1,4 +1,5 @@
 import { getDbClient } from "@/lib/db";
+import { errorSummary, logError } from "@/lib/log";
 import { reserveServiceBudget } from "@/lib/service-budget";
 
 // Persistent, atomic fixed-window rate limit. Returns true if the request is
@@ -19,7 +20,9 @@ export async function checkRateLimit(
       limits: [{ subjectId: key, limit }],
     });
     return reservation.allowed;
-  } catch {
+  } catch (error) {
+    // Only the first part of the key: the rest says who it was.
+    logError({ event: "rate_limit_failed", reason: "database_error", route: key.split(":")[0], error: errorSummary(error) });
     return false;
   }
 }

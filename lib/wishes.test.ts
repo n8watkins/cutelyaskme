@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_NIGHT, IDEA_IDS, planNight, readDateType } from "./landing-ideas";
-import { NOTE_LIMIT, parseWish } from "./wishes";
+import { IDEA_LIMIT, NOTE_LIMIT, joinIdeas, parseWish } from "./wishes";
 
 const id = "3f2b8c1e-5a4d-4e6f-9a7b-1c2d3e4f5a6b";
 const wish = { id, loved: ["tacos"], passed: ["books"], bestPart: "laughed", gift: "locket", note: null };
@@ -33,6 +33,21 @@ describe("parseWish", () => {
     ["an empty wish", { id, loved: [], passed: [] }],
   ])("turns away %s", (_, input) => {
     expect(parseWish(input)).toBeNull();
+  });
+});
+
+describe("joinIdeas", () => {
+  it("keeps every idea of a visit, in order", () => {
+    expect(joinIdeas([])).toBe("");
+    expect(joinIdeas(["Roller skating"])).toBe("Roller skating");
+    expect(joinIdeas(["Roller skating", "A night market"])).toBe("Roller skating / A night market");
+  });
+
+  it("never grows into a note the server turns away", () => {
+    const long = Array.from({ length: 9 }, (_, i) => String(i).repeat(IDEA_LIMIT));
+    const note = joinIdeas(long);
+    expect(note.endsWith(long[8])).toBe(true);
+    expect(parseWish({ ...wish, note })?.note).toBe(note);
   });
 });
 

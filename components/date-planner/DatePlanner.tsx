@@ -124,6 +124,13 @@ export function DatePlanner({ recipientName, inviteToken, location, avatarSrc = 
         <PersonCursor message={cursorMessage} avatarSrc={avatarSrc} />
         <DateAvatar step={state.step} avatarSrc={avatarSrc} />
         <div className="relative z-10 w-full max-w-lg">
+          {/* A real invite always has a token. Without one, only the name in the link is real.
+              Off to the left at widths where the avatar's speech bubble would cover the end. */}
+          {inviteToken ? null : (
+            <p className="mx-auto mb-3 w-fit rounded-full bg-white/85 px-4 py-1.5 text-center text-sm font-bold text-[#6b4a59] sm:max-md:ml-0">
+              This is a sample. Nothing you pick is saved.
+            </p>
+          )}
           <ProgressHearts currentStep={state.step} />
           {state.step === "invite" ? (
             <InvitationStep

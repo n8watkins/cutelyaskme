@@ -11,7 +11,8 @@ export function formatRecipientName(value?: string) {
 
   return decoded
     .split(" ")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase())
+    // Only the first letter: McKenna, D'Angelo and JJ are spelled the way they were typed.
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(" ");
 }
 

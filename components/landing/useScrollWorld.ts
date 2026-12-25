@@ -23,6 +23,7 @@ export function useScrollWorld(root: RefObject<HTMLElement | null>, still: boole
     if (!main) return;
     let scenes: { top: number; end: number }[] = [];
     let panels: { node: HTMLElement; top: number; end: number }[] = [];
+    let width = document.documentElement.clientWidth;
 
     const update = () => {
       const y = window.scrollY;
@@ -52,18 +53,27 @@ export function useScrollWorld(root: RefObject<HTMLElement | null>, still: boole
       };
       scenes = [...main.querySelectorAll<HTMLElement>("[data-scene]")].map(span);
       panels = [...main.querySelectorAll<HTMLElement>("[data-panel]")].map((node) => ({ node, ...span(node) }));
+    };
+    const refresh = () => {
+      // Turning a phone changes every height on the page. Stay with the scene that was on the screen.
+      const { index, t, local } = state.current;
+      const turned = width !== document.documentElement.clientWidth;
+      width = document.documentElement.clientWidth;
+      measure();
+      const { top, end } = scenes[index];
+      if (turned) window.scrollTo({ top: t > 0.5 ? scenes[index + 1].top : top + (end - top) * local, behavior: "instant" });
       update();
     };
 
-    measure();
-    const watcher = new ResizeObserver(measure);
+    refresh();
+    const watcher = new ResizeObserver(refresh);
     watcher.observe(main);
     window.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", measure);
+    window.addEventListener("resize", refresh);
     return () => {
       watcher.disconnect();
       window.removeEventListener("scroll", update);
-      window.removeEventListener("resize", measure);
+      window.removeEventListener("resize", refresh);
     };
   }, [root, still]);
 

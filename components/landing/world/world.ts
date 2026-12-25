@@ -42,6 +42,26 @@ const near = (from: number, angle: number) => from + Math.atan2(Math.sin(angle -
 const onRing = (angle: number, radius: number, y = 0) => new THREE.Vector3(Math.sin(angle) * radius, y, Math.cos(angle) * radius);
 const damp = (from: number, to: number, rate: number, dt: number) => mix(from, to, 1 - Math.exp(-rate * dt));
 
+type Breathe = () => Promise<void>;
+/** Hands the page its turn once 8 ms have gone, so a finger on a card never waits for the building work. */
+function breather(): Breathe {
+  let since = performance.now();
+  return async () => {
+    if (performance.now() - since < 8) return;
+    await new Promise((next) => setTimeout(next));
+    since = performance.now();
+  };
+}
+
+function textureOf(source: HTMLCanvasElement, width: number, height: number) {
+  source.width = width;
+  source.height = height;
+  const texture = new THREE.CanvasTexture(source);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
 type Slot = { place?: BuiltPlace; bush: THREE.Object3D; wanted: boolean; bornAt: number; leftAt: number; hopAt: number };
 type Puff = { life: number; span: number; p: THREE.Vector3; v: THREE.Vector3; size: number; spin: number };
 type Pose = { slot: number; tod: number; r: number; pose: number };
@@ -62,28 +82,30 @@ export class World {
   private readonly gifts = new THREE.Group();
   private readonly globeInside = new THREE.Group();
   private readonly slots: Slot[] = [];
-  private readonly booth: BuiltPlace;
+  private booth!: BuiltPlace;
   private readonly couple = new THREE.Group();
-  private readonly people: ReturnType<typeof buildPerson>[];
-  private readonly dust: THREE.InstancedMesh;
-  private readonly hearts: THREE.InstancedMesh;
+  private people: ReturnType<typeof buildPerson>[] = [];
+  private dust!: THREE.InstancedMesh;
+  private hearts!: THREE.InstancedMesh;
   private readonly dustPool: Puff[] = [];
   private readonly heartPool: Puff[] = [];
   private readonly lanterns: { mesh: THREE.Object3D; born: number; sway: number }[] = [];
-  private readonly clouds: THREE.InstancedMesh;
+  private clouds!: THREE.InstancedMesh;
   private readonly engraving = document.createElement("canvas");
-  private readonly engravingTexture: THREE.CanvasTexture;
+  private readonly engravingTexture = textureOf(this.engraving, 1024, 1024);
   private readonly polaroid = document.createElement("canvas");
-  private readonly polaroidTexture: THREE.CanvasTexture;
+  private readonly polaroidTexture = textureOf(this.polaroid, 820, 980);
   private readonly plate = document.createElement("canvas");
-  private readonly plateTexture: THREE.CanvasTexture;
-  private environment: THREE.Texture;
+  private readonly plateTexture = textureOf(this.plate, 768, 160);
+  private environment!: THREE.Texture;
 
   private frame = 0;
   private last = 0;
   private time = 0;
   private width = 1;
   private height = 1;
+  /** How much of the height shows while a phone's browser bars do. Everything is framed for this part. */
+  private showing = 1;
   private dpr = 1;
   private slowFrames = 0;
   private watched = 0;
@@ -92,6 +114,9 @@ export class World {
   private eased = 0;
   private sharpest = 1;
   private frames = 0;
+  /** The scroll position the picture was last drawn for. Emptied when anything else in it changes. */
+  private spot = "";
+  private moving = false;
 
   private focus = 0;
   private stops: number[] = [4, 0, 1];
@@ -112,12 +137,14 @@ export class World {
   private readonly warm = new THREE.Color("#fff0e2");
   private boothHopAt = -10;
 
+  /** `view` is as tall as the screen with its browser bars on. The canvas runs on behind them. */
   constructor(
     private readonly canvas: HTMLCanvasElement,
+    private readonly view: HTMLElement,
     private readonly readScroll: () => ScrollState,
     private reduced: boolean,
     private readonly fontFamily: string,
-    skyless = false,
+    private readonly skyless = false,
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: skyless, powerPreference: "high-performance" });
     this.renderer.setClearColor(0x000000, skyless ? 0 : 1);
@@ -133,16 +160,20 @@ export class World {
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.radius = 5;
     this.treeLight.position.set(0, 2.1, 0);
+  }
 
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    this.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
-    pmrem.dispose();
-
-    this.buildGround();
+  /** The slow part, a few milliseconds at a time. Call it once and wait for it before anything below. */
+  async build() {
+    const breathe = breather();
+    await this.buildGround(breathe);
     this.booth = buildBooth(this.materials);
     this.placeOnRing(this.booth.group, BOOTH);
     this.island.add(this.booth.group);
-    for (let i = 0; i < IDEA_IDS.length; i += 1) this.slots.push(this.emptySlot(i));
+    await breathe();
+    for (let i = 0; i < IDEA_IDS.length; i += 1) {
+      this.slots.push(this.emptySlot(i));
+      await breathe();
+    }
 
     this.people = [
       buildPerson(this.materials, { outfit: C.pink, trim: C.white, hair: "#5a3436", skin: "#f3bd9c", bun: true }),
@@ -154,6 +185,7 @@ export class World {
     });
     this.couple.scale.setScalar(0.95);
     this.island.add(this.couple);
+    await breathe();
 
     const puffMaterial = new THREE.MeshStandardMaterial({ color: "#fff6ee", roughness: 1 });
     this.dust = new THREE.InstancedMesh(new THREE.SphereGeometry(0.16, 10, 8), puffMaterial, 24);
@@ -168,25 +200,23 @@ export class World {
     const cloudMaterial = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 1, emissive: "#ffffff", emissiveIntensity: 0.12 });
     this.clouds = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 3), cloudMaterial, 90);
     this.clouds.frustumCulled = false;
-    this.clouds.visible = !skyless;
+    this.clouds.visible = !this.skyless;
     this.scene.add(this.clouds);
     this.layClouds();
+    await breathe();
 
-    const texture = (source: HTMLCanvasElement, w: number, h: number) => {
-      source.width = w;
-      source.height = h;
-      const made = new THREE.CanvasTexture(source);
-      made.colorSpace = THREE.SRGBColorSpace;
-      made.anisotropy = 4;
-      return made;
-    };
-    this.engravingTexture = texture(this.engraving, 1024, 1024);
-    this.polaroidTexture = texture(this.polaroid, 820, 980);
-    this.plateTexture = texture(this.plate, 768, 160);
+    // Last, because it is the longest single step and only the keepsakes reflect it.
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    this.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture;
+    pmrem.dispose();
+    await breathe();
     this.buildGifts();
     this.setEngraving("");
 
     this.resize();
+    await breathe();
+    // The graphics chip gets its programs ready on the side instead of during the first picture.
+    await this.renderer.compileAsync(this.scene, this.camera);
   }
 
   // ——— Verbs for React ———
@@ -196,7 +226,16 @@ export class World {
     this.began = this.last;
     const loop = (now: number) => {
       this.frame = requestAnimationFrame(loop);
-      if (this.eased < 5 || now - this.last > 125) this.tick(now);
+      // With Reduce Motion on, nothing moves unless the visitor moves it, so a
+      // finished picture is left alone. Once a second is in case the browser lost it.
+      const { index, t, local } = this.readScroll();
+      const spot = [index, t, local, this.spun].join();
+      const moved = !this.reduced || spot !== this.spot;
+      const steady = moved && this.moving;
+      this.moving = moved;
+      if (now - this.last <= (moved ? (this.eased < 5 ? 0 : 125) : 1000)) return;
+      this.spot = spot;
+      this.tick(now, steady);
     };
     this.frame = requestAnimationFrame(loop);
   }
@@ -216,12 +255,15 @@ export class World {
 
   setReduced(reduced: boolean) {
     this.reduced = reduced;
+    this.spot = "";
   }
 
   resize() {
     const { clientWidth, clientHeight } = this.canvas;
     this.width = Math.max(1, clientWidth);
     this.height = Math.max(1, clientHeight);
+    this.showing = Math.min(this.height, this.view.clientHeight || this.height);
+    this.spot = "";
     const phone = this.width < 760;
     this.sharpest = Math.min(window.devicePixelRatio || 1, phone ? 2 : 1.75);
     this.dpr = this.sharpness();
@@ -238,6 +280,7 @@ export class World {
 
   /** Which ideas stand on the island. `focus` is walked to. */
   setPlaces(ids: readonly IdeaId[], focus?: IdeaId) {
+    this.spot = "";
     IDEA_IDS.forEach((id, i) => {
       const slot = this.slots[i];
       const wanted = ids.includes(id);
@@ -266,10 +309,12 @@ export class World {
 
   setStops(ids: readonly IdeaId[]) {
     this.stops = ids.map((id) => IDEA_IDS.indexOf(id));
+    this.spot = "";
   }
 
   /** Hearts from wherever the couple is standing. */
   celebrate() {
+    if (this.reduced) return;
     const at = this.couple.getWorldPosition(new THREE.Vector3());
     this.waveUntil = this.time + 3.5;
     for (let i = 0; i < 40; i += 1) {
@@ -294,6 +339,7 @@ export class World {
     mesh.position.copy(onRing(a, PATH - 0.6, 1));
     this.island.add(mesh);
     this.lanterns.push({ mesh, born: this.time, sway: Math.random() * TAU });
+    this.spot = "";
   }
 
   /** Dragging sideways turns the island, in radians. */
@@ -325,6 +371,7 @@ export class World {
   setGift(id: GiftId) {
     this.giftIndex = GIFT_ORDER.indexOf(id);
     this.giftSpin = this.time;
+    this.spot = "";
   }
 
   setEngraving(words: string) {
@@ -396,10 +443,11 @@ export class World {
     return { bush, wanted: false, bornAt: 0, leftAt: 0, hopAt: -10 };
   }
 
-  private buildGround() {
+  private async buildGround(breathe: Breathe) {
     const kit = new Kit();
     const profile = [[0, 0], [5.6, 0], [6.35, -0.06], [6.72, -0.24], [6.84, -0.52], [6.7, -0.82], [6.2, -1.0]].map(([x, y]) => new THREE.Vector2(x, y));
     kit.add(new THREE.LatheGeometry(new THREE.SplineCurve(profile).getPoints(30).reverse(), 72), C.grass);
+    await breathe();
     const rock = new THREE.SphereGeometry(6.5, 56, 26, 0, TAU, Math.PI / 2, Math.PI / 2);
     const position = rock.attributes.position;
     for (let i = 0; i < position.count; i += 1) {
@@ -414,12 +462,14 @@ export class World {
     }
     rock.computeVertexNormals();
     kit.add(rock, C.rock, { p: [0, -0.7, 0] });
+    await breathe();
     // The path everyone walks, with stepping stones in to the tree
     kit.add(new THREE.TorusGeometry(PATH, 0.44, 10, 90), C.path, { r: [Math.PI / 2, 0, 0], s: [1, 1, 0.1] });
     kit.tube(1.9, 1.95, 0.05, C.path, { p: [0, 0.02, 0] }, false, 48);
     for (let i = 0; i < SLOTS; i += 1) {
       const a = slotAngle(i + 0.5);
       for (const r of [2.35, 3.05, 3.75, 4.45]) kit.tube(0.19, 0.21, 0.05, C.path, { p: [Math.sin(a) * r + Math.sin(r * 9) * 0.07, 0.025, Math.cos(a) * r] }, false, 14);
+      await breathe();
     }
     // Edge flowers and pebbles
     for (let i = 0; i < 70; i += 1) {
@@ -429,6 +479,7 @@ export class World {
       if (i % 4 === 0) kit.ball(0.13 + (i % 3) * 0.04, C.leaf, { p, s: [1, 0.8, 1] });
       else if (i % 7 === 0) kit.ball(0.11, C.cream, { p, s: [1.2, 0.6, 1] });
       else kit.ball(0.055, [C.pink, C.white, C.sun, C.lavender][i % 4], { p: [p[0], 0.1, p[2]] });
+      await breathe();
     }
     // Bench under the tree
     kit.box(1.0, 0.07, 0.34, C.wood, { p: [0, 0.36, 1.25] }, 0.03);
@@ -448,15 +499,19 @@ export class World {
         p.y -= Math.sin((j / 7) * Math.PI) * 0.34;
         kit.ball(0.05, [C.lamp, C.neon, C.aqua][j % 3], { p: [p.x, p.y, p.z] }, true);
       }
+      await breathe();
     }
-    const ground = kit.build(this.clay, this.light);
-    this.island.add(ground, buildTree(this.materials));
-    [[0.5, 3.3, 0.5], [2.5, 2.7, -0.4], [4.5, 3.6, 0.45], [6.5, 2.9, -0.5], [7.5, 2.4, 0.3]].forEach(([at, height, lean]) => {
+    this.island.add(kit.build(this.clay, this.light));
+    await breathe();
+    this.island.add(buildTree(this.materials));
+    await breathe();
+    for (const [at, height, lean] of [[0.5, 3.3, 0.5], [2.5, 2.7, -0.4], [4.5, 3.6, 0.45], [6.5, 2.9, -0.5], [7.5, 2.4, 0.3]]) {
       const palm = buildPalm(this.materials, height, lean);
       palm.position.copy(onRing(slotAngle(at), 2.95));
       palm.rotation.y = slotAngle(at);
       this.island.add(palm);
-    });
+      await breathe();
+    }
   }
 
   private layClouds() {
@@ -582,6 +637,7 @@ export class World {
   }
 
   private drawEngraving() {
+    this.spot = "";
     const words = this.words.trim() || "you + me";
     const e = this.engraving.getContext("2d")!;
     e.fillStyle = "#ffffff";
@@ -628,9 +684,10 @@ export class World {
 
   // ——— Each frame ———
 
-  private tick(now: number) {
-    const dt = Math.min(0.1, (now - this.last) / 1000);
-    this.adapt(now - this.last);
+  /** `steady` is false after a rest, when the time since the last picture says nothing about speed. */
+  private tick(now: number, steady: boolean) {
+    const dt = Math.min(this.reduced ? 1 : 0.1, (now - this.last) / 1000);
+    if (steady) this.adapt(now - this.last);
     this.last = now;
     this.time += dt;
 
@@ -657,7 +714,7 @@ export class World {
     this.animatePuffs(dt);
     this.animateLanterns();
     this.animateGifts(dt);
-    this.aim(this.shot, this.width / this.height, this.width, this.height);
+    this.aim(this.shot, this.width, this.showing, this.height);
     this.renderer.setViewport(0, 0, this.width, this.height);
     this.renderer.clear();
     this.renderer.render(this.scene, this.camera);
@@ -667,7 +724,7 @@ export class World {
   private direct({ index, t, local }: ScrollState, dt: number): Shot {
     const wide = this.width >= 1024;
     // Small phones: less sky to spare, so the island moves out from under the words.
-    const short = !wide && this.height < 700;
+    const short = !wide && this.showing < 700;
     const stop = this.stops;
     const askAngle = near(this.focus, slotAngle(stop[0]) - 0.42);
     const s0 = near(askAngle, slotAngle(stop[0]));
@@ -681,26 +738,26 @@ export class World {
     const idle = this.reduced ? 0 : Math.sin(this.time * 0.16) * 0.1;
     // Close up, the couple has to face the camera, so the turn unwinds.
     const free = index < 2 || index === SECTIONS.length - 1;
-    if (!free) this.spun = damp(this.spun, 0, 3, dt);
+    if (!free) this.spun = this.reduced ? 0 : damp(this.spun, 0, 3, dt);
     const spun = this.spun;
 
     const couple = [this.focus, this.focus, askAngle, nightAngle, boothAngle, boothAngle, boothAngle];
     const shotFor = (i: number): Shot => {
       switch (SECTIONS[i]) {
         case "build":
-          return { target: new THREE.Vector3(0, 0.7, 0), theta: this.focus + idle + spun, phi: 0.4, r: wide ? 8.2 : short ? 8.4 : 7.35, vx: wide ? 0.2 : 0, vy: wide ? 0.05 : short ? 0.01 : -0.03, tod: 0.02 };
+          return { target: new THREE.Vector3(0, 0.7, 0), theta: this.focus + idle + spun, phi: 0.4, r: wide ? 8.2 : short ? 9.4 : 7.35, vx: wide ? 0.2 : 0, vy: wide ? 0.05 : short ? -0.07 : -0.03, tod: 0.02 };
         case "reflect":
           return { target: new THREE.Vector3(0, 0.6, 0), theta: this.focus + 0.75 + (this.reduced ? 0 : local * 1.3) + idle * 2 + spun, phi: 0.62, r: wide ? 9.2 : mix(8.6, 10.4, local), vx: wide ? -0.22 : 0, vy: wide ? 0.02 : mix(-0.27, -0.33, local), tod: 0.24 };
         case "ask":
-          return { target: onRing(askAngle, PATH - 0.35, 0.72), theta: askAngle + 0.12 + idle, phi: 0.12, r: wide ? 2.7 : 1.75, vx: wide ? 0.2 : 0, vy: wide ? 0.12 : short ? -0.31 : -0.25, tod: 0.4 };
+          return { target: onRing(askAngle, PATH - 0.35, 0.72), theta: askAngle + 0.12 + idle, phi: 0.12, r: wide ? 2.7 : short ? 2.2 : 1.75, vx: wide ? 0.2 : 0, vy: wide ? 0.12 : short ? -0.345 : -0.31, tod: 0.4 };
         case "night": {
           const far = moving * 1.5;
-          return { target: onRing(nightAngle, PATH - 0.95 - moving * 0.4, 1.12), theta: nightAngle + 0.1 + idle * 0.6, phi: 0.17 + moving * 0.07, r: (wide ? 3.5 : 2.35) + far, vx: wide ? 0.17 : 0, vy: wide ? 0.08 : -0.06, tod: mix(0.42, 0.76, smooth(0.12, 0.92, local)) };
+          return { target: onRing(nightAngle, PATH - 0.95 - moving * 0.4, 1.12), theta: nightAngle + 0.1 + idle * 0.6, phi: 0.17 + moving * 0.07, r: (wide ? 3.5 : short ? 2.7 : 2.35) + far, vx: wide ? 0.17 : 0, vy: wide ? 0.08 : short ? -0.15 : -0.06, tod: mix(0.42, 0.76, smooth(0.12, 0.92, local)) };
         }
         case "booth":
           return { target: onRing(boothAngle, RING + 0.3, 1.0), theta: boothAngle - 0.14 + idle * 0.5, phi: 0.12, r: wide ? 3.2 : 2.35, vx: wide ? 0.24 : 0, vy: wide ? 0.1 : -0.19, tod: 0.8 };
         case "gift":
-          return { target: new THREE.Vector3(this.giftX, GIFT_Y - 0.05, 0), theta: near(boothAngle, 0), phi: 0.05, r: wide ? 2.4 : short ? 2.1 : 1.74, vx: wide ? 0.2 : 0, vy: wide ? 0.02 : short ? -0.19 : -0.13, tod: 0.82 };
+          return { target: new THREE.Vector3(this.giftX, GIFT_Y - 0.05, 0), theta: near(boothAngle, 0), phi: 0.05, r: wide ? 2.4 : 2.1, vx: wide ? 0.2 : 0, vy: wide ? 0.02 : -0.19, tod: 0.82 };
         default:
           return { target: new THREE.Vector3(0, 0.7, 0), theta: boothAngle - 0.6 + idle * 2 + spun, phi: 0.36, r: wide ? 8.6 : 7.7, vx: wide ? 0.2 : 0, vy: wide ? 0.05 : short ? 0.29 : 0.17, tod: 1 };
       }
@@ -721,10 +778,10 @@ export class World {
       this.coupleAngle = before + THREE.MathUtils.clamp(step, -2.8 * dt, 2.8 * dt);
     }
     const speed = dt > 0 ? (this.coupleAngle - before) / dt : 0;
-    this.walk = damp(this.walk, this.reduced ? 0 : Math.min(1, Math.abs(speed) * 3.4), 9, dt);
+    this.walk = this.reduced ? 0 : damp(this.walk, Math.min(1, Math.abs(speed) * 3.4), 9, dt);
     this.stride += Math.abs(this.coupleAngle - before) * PATH * 4.6;
     const forward = Math.abs(speed) > 0.05 ? Math.sign(speed) * 1.25 : 0;
-    this.facing = damp(this.facing, forward, 7, dt);
+    this.facing = this.reduced ? 0 : damp(this.facing, forward, 7, dt);
 
     const a = shotFor(index);
     if (e === 0) return a;
@@ -741,7 +798,9 @@ export class World {
     };
   }
 
-  private aim(shot: Shot, aspect: number, width: number, height: number) {
+  /** Frames the shot in `width` by `height`. A canvas that is taller, `full`, just shows more below. */
+  private aim(shot: Shot, width: number, height: number, full = height) {
+    const aspect = width / height;
     const halfV = (FOV * Math.PI) / 360;
     const half = Math.atan(Math.tan(halfV) * Math.min(aspect, 1));
     const distance = shot.r / Math.tan(half);
@@ -750,12 +809,12 @@ export class World {
     camera.aspect = aspect;
     camera.position.set(shot.target.x + Math.sin(shot.theta) * flat, shot.target.y + Math.sin(shot.phi) * distance, shot.target.z + Math.cos(shot.theta) * flat);
     camera.lookAt(shot.target);
-    camera.setViewOffset(width, height, -shot.vx * width, -shot.vy * height, width, height);
+    camera.setViewOffset(width, height, -shot.vx * width, -shot.vy * height, width, full);
     camera.near = Math.max(0.3, distance - 40);
     camera.far = distance + 90;
     camera.updateProjectionMatrix();
 
-    this.sky.set(shot.tod, this.time, aspect, shot.theta * 0.35, shot.target.y * 0.02);
+    this.sky.set(shot.tod, this.reduced ? 0 : this.time, width / full, shot.theta * 0.35, shot.target.y * 0.02);
     const night = this.sky.night;
     this.hemi.color.copy(this.sky.ambientColor);
     this.hemi.groundColor.copy(this.sky.groundColor);
@@ -843,7 +902,7 @@ export class World {
       person.arms.forEach((arm, j) => {
         const inner = j !== i;
         const up = waving && !inner ? 2.5 + Math.sin(this.time * 11) * 0.3 : inner ? 0.62 : 0.3;
-        arm.rotation.z = damp(arm.rotation.z, side[j] * up, 12, Math.max(dt, 0.001));
+        arm.rotation.z = this.reduced ? side[j] * up : damp(arm.rotation.z, side[j] * up, 12, Math.max(dt, 0.001));
         arm.rotation.x = inner ? 0 : -swing * 0.8;
       });
     });
@@ -915,10 +974,14 @@ export class World {
     for (let i = this.lanterns.length - 1; i >= 0; i -= 1) {
       const { mesh, born, sway } = this.lanterns[i];
       const age = this.time - born;
-      mesh.position.y = 1 + age * 0.75 + age * age * 0.03;
-      mesh.position.x += Math.sin(this.time * 0.9 + sway) * 0.004;
-      mesh.rotation.z = Math.sin(this.time * 1.2 + sway) * 0.1;
-      mesh.scale.setScalar(Math.min(1, age * 3));
+      // With Reduce Motion on, it hangs in the air for a while instead of floating off.
+      const up = this.reduced ? 3 : age;
+      mesh.position.y = 1 + up * 0.75 + up * up * 0.03;
+      mesh.scale.setScalar(Math.min(1, up * 3));
+      if (!this.reduced) {
+        mesh.position.x += Math.sin(this.time * 0.9 + sway) * 0.004;
+        mesh.rotation.z = Math.sin(this.time * 1.2 + sway) * 0.1;
+      }
       if (age > 16) {
         this.island.remove(mesh);
         mesh.traverse((node) => (node as THREE.Mesh).geometry?.dispose());
@@ -990,10 +1053,11 @@ export class World {
     this.couple.rotation.y = kept.turn;
     this.animatePeople(0);
     if (this.renderer.getPixelRatio() !== this.dpr) this.renderer.setPixelRatio(this.dpr);
-    if (this.shot) this.aim(this.shot, this.width / this.height, this.width, this.height);
+    if (this.shot) this.aim(this.shot, this.width, this.showing, this.height);
     this.renderer.setViewport(0, 0, this.width, this.height);
     this.renderer.clear();
     this.renderer.render(this.scene, this.camera);
+    this.spot = "";
   }
 
   /** Renders one square into the live canvas and copies it out before anyone sees it. */
@@ -1002,7 +1066,7 @@ export class World {
     // Kept pictures are sharp even where the live view has eased off.
     const ratio = Math.max(this.dpr, size / side);
     if (this.renderer.getPixelRatio() !== ratio) this.renderer.setPixelRatio(ratio);
-    this.aim(shot, 1, side, side);
+    this.aim(shot, side, side);
     this.gifts.visible = false;
     this.island.visible = true;
     this.dust.visible = false;
@@ -1093,11 +1157,12 @@ export function drawPlace(id: IdeaId | "booth", size: number): HTMLCanvasElement
 export const ALL_PLACES = IDEAS.map((idea) => idea.id);
 
 /** The island on nothing, for browsers without WebGL. */
-export function drawIsland(size: number, ids: readonly IdeaId[]): HTMLCanvasElement {
+export async function drawIsland(size: number, ids: readonly IdeaId[]): Promise<HTMLCanvasElement> {
   const canvas = document.createElement("canvas");
   Object.assign(canvas.style, { position: "fixed", width: `${size}px`, height: `${size}px` });
   document.body.append(canvas);
-  const world = new World(canvas, () => ({ index: 0, t: 0, local: 0 }), true, "sans-serif", true);
+  const world = new World(canvas, canvas, () => ({ index: 0, t: 0, local: 0 }), true, "sans-serif", true);
+  await world.build();
   world.setPlaces(ids, ids[0]);
   const picture = world.takeIsland(size);
   world.dispose();

@@ -16,10 +16,10 @@ const { outputFiles } = await build({
   stdin: {
     contents: `
       import { ALL_PLACES, drawIsland, drawPlace } from "./components/landing/world/world";
-      window.art = () => {
+      window.art = async () => {
         const picture = (canvas) => canvas.toDataURL("image/webp", 0.88);
         const pictures = Object.fromEntries(ALL_PLACES.map((id) => [id, picture(drawPlace(id, 400))]));
-        pictures.island = picture(drawIsland(1000, ["picnic", "tacos", "stars", "pier", "movie", "books"]));
+        pictures.island = picture(await drawIsland(1000, ["picnic", "tacos", "stars", "pier", "movie", "books"]));
         return pictures;
       };`,
     resolveDir: root,

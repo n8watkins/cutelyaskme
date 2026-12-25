@@ -21,7 +21,10 @@ type IdeaDeckProps = {
 
 /** One idea at a time. Right goes on the island, left goes away. */
 export function IdeaDeck({ art, loved, passed, still, onChoose, onUndo, onRestart, onDone }: IdeaDeckProps) {
+  const deck = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
+  const done = useRef<HTMLButtonElement>(null);
+  const focused = useRef(false);
   const drag = useRef<{ id: number; from: number; x: number } | null>(null);
   const [lean, setLean] = useState<"yes" | "no" | null>(null);
   const [thrown, setThrown] = useState<Throw[]>([]);
@@ -32,12 +35,22 @@ export function IdeaDeck({ art, loved, passed, still, onChoose, onUndo, onRestar
   const left = IDEAS.filter((idea) => !loved.includes(idea.id) && !passed.includes(idea.id));
   const top = left[0];
 
+  /** Tells a screen reader what just happened, and remembers whether anything had the focus. */
+  function say(words: string) {
+    focused.current = document.activeElement !== document.body;
+    setSaid(words);
+  }
+  // If the button just pressed is gone now, its focus goes to what took its place.
+  useLayoutEffect(() => {
+    if (focused.current && document.activeElement === document.body) (deck.current ?? done.current)?.focus({ preventScroll: true });
+  }, [said]);
+
   function choose(yes: boolean, x = 0) {
     if (!top) return;
     if (!still) setThrown((all) => [...all, { key: (count.current += 1), idea: top, yes, x }]);
     if (yes) navigator.vibrate?.(14);
     setLean(null);
-    setSaid(
+    say(
       `${yes ? `${top.title} is on your island.` : `Skipped ${top.title}.`} ${left[1] ? `Next: ${left[1].title}.` : "That's all of them."}`,
     );
     onChoose(top.id, yes);
@@ -61,6 +74,11 @@ export function IdeaDeck({ art, loved, passed, still, onChoose, onUndo, onRestar
 
   const down = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
+    // A second finger is a pinch, not a swipe.
+    if (!event.isPrimary) {
+      drag.current = null;
+      return settle();
+    }
     drag.current = { id: event.pointerId, from: event.clientX, x: 0 };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
@@ -91,9 +109,23 @@ export function IdeaDeck({ art, loved, passed, still, onChoose, onUndo, onRestar
 
   return (
     <div className="w-full">
-      <div className="relative mx-auto h-[9.25rem] w-full max-w-md lg:mx-0">
+      {/* Every layer is a grid, so the card grows with a visitor's larger text. */}
+      <div className="relative mx-auto grid min-h-[9.25rem] w-full max-w-md lg:mx-0">
         {top ? (
-          <div role="group" aria-label="Date ideas. Right arrow to add one, left arrow to skip it." onKeyDown={keys} tabIndex={0} className="absolute inset-0 rounded-[30px] outline-none focus-visible:ring-4 focus-visible:ring-pink">
+          // The whole deck takes the swipe, so a quick finger that lands behind a card still on its way out counts.
+          <div
+            ref={deck}
+            data-idea-card
+            role="group"
+            aria-label="Date ideas. Right arrow to add one, left arrow to skip it."
+            tabIndex={0}
+            onKeyDown={keys}
+            onPointerDown={down}
+            onPointerMove={slide}
+            onPointerUp={up}
+            onPointerCancel={up}
+            className="relative grid cursor-grab touch-pan-y touch-pinch-zoom select-none rounded-[30px] outline-none group-data-zoomed:touch-auto focus-visible:ring-4 focus-visible:ring-pink active:cursor-grabbing"
+          >
             {left.slice(1, 3).reverse().map((idea) => {
               const depth = left.indexOf(idea);
               return (
@@ -104,26 +136,18 @@ export function IdeaDeck({ art, loved, passed, still, onChoose, onUndo, onRestar
                 />
               );
             })}
-            <div
-              ref={card}
-              data-idea-card
-              onPointerDown={down}
-              onPointerMove={slide}
-              onPointerUp={up}
-              onPointerCancel={up}
-              className="absolute inset-0 cursor-grab touch-pan-y select-none transition-transform duration-300 ease-[cubic-bezier(.2,1.4,.4,1)] active:cursor-grabbing"
-            >
-              <div className={seen === 0 ? "h-full motion-safe:animate-[deck-hint_1.5s_ease-in-out_2.6s_2]" : "h-full"}>
+            <div ref={card} className="relative grid transition-transform duration-300 ease-[cubic-bezier(.2,1.4,.4,1)]">
+              <div className={`grid ${seen === 0 ? "motion-safe:animate-[deck-hint_1.5s_ease-in-out_2.6s_2]" : ""}`}>
                 <Face idea={top} art={art} lean={lean} />
               </div>
             </div>
           </div>
         ) : (
-          <div className="absolute inset-0 flex flex-col items-center justify-center rounded-[30px] bg-white/92 px-5 text-center shadow-[0_18px_44px_rgba(58,37,48,0.16)]">
+          <div className="flex flex-col items-center justify-center rounded-[30px] bg-white/92 px-5 py-4 text-center shadow-[0_18px_44px_rgba(58,37,48,0.16)]">
             <p className="text-2xl font-black tracking-[-0.02em]">
               {loved.length === 0 ? "A very quiet island." : loved.length === IDEAS.length ? "All eight. A full island." : `${loved.length} ${loved.length === 1 ? "place" : "places"} you'd love.`}
             </p>
-            <p className="mt-1 font-semibold text-muted">Drag the island to look around, or tap a place.</p>
+            <p className="mt-1 text-balance font-semibold text-muted">Drag the island to look around, or tap a place.</p>
           </div>
         )}
         {thrown.map((one) => (
@@ -142,22 +166,44 @@ export function IdeaDeck({ art, loved, passed, still, onChoose, onUndo, onRestar
             </button>
           </>
         ) : (
-          <button type="button" onClick={onDone} className={`${primary} col-span-2`}>
+          <button ref={done} type="button" onClick={onDone} className={`${primary} col-span-2 px-5`}>
             What does it say about me?
           </button>
         )}
       </div>
 
-      <div className="mx-auto mt-1 flex max-w-md items-center justify-between text-ink lg:mx-0">
-        <p className="px-1 text-sm font-bold text-muted">
+      <div className="mx-auto mt-1 flex max-w-md flex-wrap items-center justify-between text-ink lg:mx-0">
+        <p className={`px-1 text-sm font-bold text-muted ${top ? "shrink-0" : "flex-1 basis-24"}`}>
           {top ? `${seen + 1} of ${IDEAS.length}` : "Your name is never saved."}
         </p>
         {seen > 0 ? (
-          <button type="button" onClick={top ? onUndo : onRestart} className={`${quiet} shrink-0 px-2 text-sm`}>
-            {top ? "Undo" : "Start over"}
-          </button>
+          <div className="flex shrink-0">
+            {top ? null : (
+              <button
+                type="button"
+                onClick={() => {
+                  say(`Starting over. First: ${IDEAS[0].title}.`);
+                  onRestart();
+                }}
+                className={`${quiet} px-2 text-sm`}
+              >
+                Start over
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                // The cards always come in the same order, so this is the one coming back.
+                say(`Back to ${IDEAS[seen - 1].title}.`);
+                onUndo();
+              }}
+              className={`${quiet} px-2 text-sm`}
+            >
+              Undo
+            </button>
+          </div>
         ) : (
-          <p className="flex min-h-11 items-center text-right text-sm font-bold text-muted">We save your swipes, never your name.</p>
+          <p className="flex min-h-11 flex-1 basis-32 items-center justify-end text-balance text-right text-sm font-bold text-muted">We save your swipes, never your name.</p>
         )}
       </div>
       <p className="sr-only" role="status">{said}</p>
