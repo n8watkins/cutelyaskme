@@ -56,7 +56,11 @@ export function Keepsake({ gift, words, vote, onGift, onWords, onVote }: Keepsak
           {vote === "saved" ? "Noted. Thank you!" : vote === "sending" ? "Sending…" : "I'd buy this one"}
         </button>
         <p role="status" className="mt-2.5 text-center text-sm font-bold text-muted">
-          {vote === "failed" ? "That didn't go through. Tap it again to send it." : "Not on sale yet. We're counting votes."}
+          {vote === "failed"
+            ? "That didn't go through. Tap it again to send it."
+            : vote === "saved"
+              ? "Got it. This one isn't on sale yet."
+              : "Not on sale yet. We're counting votes."}
         </p>
       </div>
     </div>

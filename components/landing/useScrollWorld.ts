@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type RefObject } from "react";
+import { useCallback, useEffect, useRef, type RefObject } from "react";
 import type { ScrollState } from "./world/world";
 
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
@@ -20,7 +20,12 @@ export function useScrollWorld(
   still: boolean,
   onMove: (state: ScrollState) => void,
 ) {
-  const state = useRef<ScrollState>({ index: 0, t: 0, local: 0 });
+  const scroll = useRef<ScrollState>({ index: 0, t: 0, local: 0 });
+  const scenes = useRef<{ id: string; top: number; end: number }[]>([]);
+  // Where the page was last put, or where a button is taking it: `left` to go, there by `until`.
+  // Null once the visitor has moved on. Before that, it counts more than where the page is: with
+  // Safari's old heights, a turned phone's page can be too short to get there.
+  const goal = useRef<{ index: number; local: number; y: number; left: number; until: number } | null>(null);
   const report = useRef(onMove);
   useEffect(() => {
     report.current = onMove;
@@ -29,67 +34,114 @@ export function useScrollWorld(
   useEffect(() => {
     const main = root.current;
     if (!main) return;
-    let scenes: { top: number; end: number }[] = [];
     let panels: { node: HTMLElement; top: number; end: number }[] = [];
     const size = () => ({ width: document.documentElement.clientWidth, height: view.current?.clientHeight || window.innerHeight });
     let screen = size();
+    // The text field in use, while it's on the screen. The keyboard mustn't push it off.
+    let typing: HTMLInputElement | null = null;
+    const lookForField = () => {
+      const field = document.activeElement;
+      typing = null;
+      if (!(field instanceof HTMLInputElement) || field.type !== "text") return;
+      const { top, bottom } = field.getBoundingClientRect();
+      if (bottom > 0 && top < window.innerHeight) typing = field;
+    };
 
     const update = () => {
       const y = window.scrollY;
+      const all = scenes.current;
       let index = 0;
-      while (index < scenes.length - 1 && y >= scenes[index + 1].top) index += 1;
-      const here = scenes[index];
-      const next = scenes[index + 1];
+      while (index < all.length - 1 && y >= all[index + 1].top) index += 1;
+      const here = all[index];
+      const next = all[index + 1];
       if (!here) return;
       const local = here.end > here.top ? clamp((y - here.top) / (here.end - here.top)) : 0;
       const t = next && y > here.end ? clamp((y - here.end) / (next.top - here.end)) : 0;
-      Object.assign(state.current, { index, t, local });
-      report.current(state.current);
+      Object.assign(scroll.current, { index, t, local });
+      report.current(scroll.current);
 
       for (const { node, top, end } of panels) {
         const away = (y < top ? top - y : y > end ? y - end : 0) / screen.height;
         const shown = still ? 1 : 1 - clamp((away - 0.1) / 0.42);
         node.style.opacity = shown === 1 ? "" : shown.toFixed(3);
       }
+      lookForField();
     };
     const measure = () => {
       const y = window.scrollY;
       const span = (node: HTMLElement) => {
         const box = node.getBoundingClientRect();
         const top = box.top + y;
-        return { top, end: top + Math.max(0, box.height - screen.height) };
+        return { node, id: node.id, top, end: top + Math.max(0, box.height - screen.height) };
       };
-      scenes = [...main.querySelectorAll<HTMLElement>("[data-scene]")].map(span);
-      panels = [...main.querySelectorAll<HTMLElement>("[data-panel]")].map((node) => ({ node, ...span(node) }));
+      scenes.current = [...main.querySelectorAll<HTMLElement>("[data-scene]")].map(span);
+      panels = [...main.querySelectorAll<HTMLElement>("[data-panel]")].map(span);
+    };
+    /**
+     * Every height on the page follows the screen's, so a new size means going back to the
+     * same point in the story. The height can change on its own: in Safari a moment after
+     * a turn, and in some apps' browsers when their bars hide or the keyboard opens.
+     */
+    const goBack = (turned: boolean) => {
+      let { index, t, local } = goal.current ? { ...goal.current, t: 0 } : scroll.current;
+      if (turned) {
+        // The nearest scene, not the empty stretch between two.
+        if (t > 0.5) [index, local] = [index + 1, 0];
+        t = 0;
+      }
+      measure();
+      const { top, end } = scenes.current[index];
+      window.scrollTo({ top: t > 0 ? end + (scenes.current[index + 1].top - end) * t : top + (end - top) * local, behavior: "instant" });
+      typing?.scrollIntoView({ block: "nearest", behavior: "instant" });
+      goal.current = t > 0 ? null : { index, local, y: window.scrollY, left: 0, until: 0 };
     };
     const refresh = () => {
-      // Every height on the page follows the screen's, so a new size means going back to the
-      // same point in the story. The height can change on its own: in Safari a moment after
-      // a turn, and in some apps' browsers when their bars hide or the keyboard opens.
-      const { index, t, local } = state.current;
       const { width, height } = screen;
       screen = size();
-      measure();
-      if (screen.width !== width || screen.height !== height) {
-        const { top, end } = scenes[index];
-        // A turned phone shows the nearest scene, not the empty stretch between two.
-        const way = screen.width !== width ? Math.round(t) : t;
-        window.scrollTo({ top: way > 0 ? end + (scenes[index + 1].top - end) * way : top + (end - top) * local, behavior: "instant" });
+      if (screen.width !== width || screen.height !== height) goBack(screen.width !== width);
+      else measure();
+      update();
+    };
+    const move = () => {
+      const { width, height } = size();
+      // A new size moves the page as well, and that isn't the visitor.
+      if (width !== screen.width || height !== screen.height) return refresh();
+      if (goal.current) {
+        // A glide only comes closer, and soon arrives. Anything else is the visitor.
+        const left = Math.abs(window.scrollY - goal.current.y);
+        if (left > goal.current.left + 1 || (left > 1 && performance.now() > goal.current.until)) goal.current = null;
+        else goal.current.left = left;
       }
       update();
     };
 
-    refresh();
+    measure();
+    update();
     const watcher = new ResizeObserver(refresh);
     watcher.observe(main);
-    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("scroll", move, { passive: true });
     window.addEventListener("resize", refresh);
+    main.addEventListener("focusin", lookForField);
     return () => {
       watcher.disconnect();
-      window.removeEventListener("scroll", update);
+      window.removeEventListener("scroll", move);
       window.removeEventListener("resize", refresh);
+      main.removeEventListener("focusin", lookForField);
     };
   }, [root, view, still]);
 
-  return state;
+  /** Scrolls to a scene, or to a point inside it. */
+  const goTo = useCallback(
+    (id: string, local = 0) => {
+      const index = scenes.current.findIndex((one) => one.id === id);
+      if (index < 0) return;
+      const { top, end } = scenes.current[index];
+      const y = top + (end - top) * local;
+      goal.current = { index, local, y, left: Math.abs(window.scrollY - y), until: performance.now() + 1000 };
+      window.scrollTo({ top: y, behavior: still ? "auto" : "smooth" });
+    },
+    [still],
+  );
+
+  return { scroll, goTo };
 }

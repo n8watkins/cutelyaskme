@@ -1,10 +1,17 @@
-/** A name the way it was typed, with a capital on every word. McKenna, D'Angelo and JJ keep theirs. */
+/**
+ * A name the way it was typed, with a capital on every word. McKenna, D'Angelo
+ * and Min-jun keep theirs. "jean-luc", all in small letters, reads "Jean-Luc".
+ */
 export function formatName(name: string) {
   return (
     name
       .trim()
       .split(" ")
-      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .map((word) =>
+        (word === word.toLowerCase() ? word.split("-") : [word])
+          .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+          .join("-"),
+      )
       .join(" ") || "Hey"
   );
 }

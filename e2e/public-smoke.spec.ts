@@ -207,15 +207,52 @@ test.describe("public experience", () => {
     const { width, height } = page.viewportSize()!;
     for (const size of [{ width: height, height: width }, { width, height }]) {
       await page.setViewportSize(size);
+      // WebKit can take seconds to lay the page out again on a slow machine.
       await expect
-        .poll(() =>
-          page.evaluate(() => {
-            const night = document.getElementById("night")!;
-            return [window.innerWidth, -night.getBoundingClientRect().top / (night.offsetHeight - window.innerHeight)].map((n) => Number(n.toFixed(1)));
-          }),
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const night = document.getElementById("night")!;
+              return [window.innerWidth, -night.getBoundingClientRect().top / (night.offsetHeight - window.innerHeight)].map((n) => Number(n.toFixed(1)));
+            }),
+          { timeout: 15_000 },
         )
         .toEqual([size.width, 0.5]);
       await expect(stop).toHaveAttribute("aria-current", "step");
+    }
+    // At the end there's no page left below to make up for a height that comes late.
+    await page.setViewportSize({ width: height, height: width });
+    await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+    await expect(page.locator("[data-tone]")).toHaveAttribute("data-tone", "day");
+    await page.setViewportSize({ width, height });
+    await expect
+      .poll(() => page.evaluate(() => [window.innerWidth, Math.abs(Math.round(document.getElementById("close")!.getBoundingClientRect().top / 4))]), { timeout: 15_000 })
+      .toEqual([width, 0]);
+    await expect(page.getByRole("contentinfo")).toBeInViewport();
+  });
+
+  test("landing page keeps the field in use on the screen when an app's keyboard opens", async ({ page }) => {
+    await page.goto("/");
+    const { width, height } = page.viewportSize()!;
+    const field = page.getByLabel("Who are you asking?");
+    // A little past the top of the scene, where a thumb would leave it.
+    await page.evaluate(() => window.scrollBy({ top: document.getElementById("ask")!.getBoundingClientRect().top + 40, behavior: "instant" }));
+    await field.focus();
+    // In some apps the page gets as short as what the keyboard leaves, and the scenes with it.
+    for (const tall of [340, height]) {
+      await page.setViewportSize({ width, height: tall });
+      await expect
+        .poll(
+          () =>
+            field.evaluate(async (node) => {
+              // Two frames on, the page has answered to its new size.
+              await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+              const { top, bottom } = node.getBoundingClientRect();
+              return [Math.round(document.getElementById("night")!.offsetHeight / 4.3), top >= 0 && bottom <= window.innerHeight];
+            }),
+          { timeout: 15_000 },
+        )
+        .toEqual([tall, true]);
     }
   });
 
@@ -235,7 +272,7 @@ test.describe("public experience", () => {
     const { width, height } = page.viewportSize()!;
     for (const tall of [height + 60, height]) {
       await page.setViewportSize({ width, height: tall });
-      await expect.poll(() => look()).toEqual([tall, 0.3]);
+      await expect.poll(() => look(), { timeout: 15_000 }).toEqual([tall, 0.3]);
     }
   });
 
@@ -482,7 +519,7 @@ test.describe("public experience", () => {
         inviteId,
         token,
         "sender-playwright",
-        "Playwright",
+        "Anne-Marie 100%",
         "recipient@example.test",
         "Los Angeles, CA",
       ],
@@ -490,6 +527,8 @@ test.describe("public experience", () => {
 
     try {
       await page.goto(`/invite/${token}`);
+      // Their name, the way the sender typed it.
+      await expect(page.getByRole("heading", { level: 1, name: "Anne-Marie 100%..." })).toBeVisible();
       expect(
         await page.evaluate(() =>
           window.matchMedia("(prefers-reduced-motion: reduce)").matches,

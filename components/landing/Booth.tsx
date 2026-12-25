@@ -47,7 +47,7 @@ export function Booth({ frames, here, caption, fontFamily, filter, onFilter, own
       onOwnPhotos(added);
       setProblem("");
     } catch {
-      setProblem("That file didn't open. Try a JPEG or PNG.");
+      if (cleared.current === before) setProblem("That file didn't open. Try a JPEG or PNG.");
     }
   }
 

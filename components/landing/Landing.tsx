@@ -83,7 +83,7 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
     setStop(state.index < 3 ? 0 : state.index > 3 || state.t > 0 ? 2 : state.local < 0.3 ? 0 : state.local < 0.7 ? 1 : 2);
     setNear(state.index + (state.t > 0.55 ? 1 : 0));
   }, []);
-  const scroll = useScrollWorld(root, view, still, onMove);
+  const { scroll, goTo } = useScrollWorld(root, view, still, onMove);
 
   useEffect(() => {
     let live = true;
@@ -250,13 +250,6 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
     if (event.type === "pointerup" && held?.id === event.pointerId && !held.far && Math.abs(event.clientY - held.y) < 8) {
       if (world.current?.tap(event.clientX, event.clientY)) navigator.vibrate?.(10);
     }
-  };
-
-  const goTo = (id: string, share = 0) => {
-    const node = document.getElementById(id);
-    if (!node) return;
-    const top = node.getBoundingClientRect().top + window.scrollY;
-    window.scrollTo({ top: top + share * (node.offsetHeight - window.innerHeight), behavior: still ? "auto" : "smooth" });
   };
 
   /**

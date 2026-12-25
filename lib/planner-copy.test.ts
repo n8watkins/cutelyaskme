@@ -9,10 +9,11 @@ describe("the name on an invite", () => {
   });
 
   it("spells a name the way it was typed, whatever is in it", () => {
-    for (const name of ["McKenna", "D’Angelo", "JJ", "José", "Anne-Marie", "Sam 100%"]) {
+    for (const name of ["McKenna", "D’Angelo", "JJ", "José", "Anne-Marie", "Min-jun", "Sam 100%"]) {
       expect(formatName(name)).toBe(name);
     }
     expect(formatName(" mary jane ")).toBe("Mary Jane");
+    expect(formatName("jean-luc")).toBe("Jean-Luc");
     expect(formatName(" ")).toBe("Hey");
   });
 
