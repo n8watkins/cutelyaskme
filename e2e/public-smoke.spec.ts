@@ -18,30 +18,25 @@ test.describe("public experience", () => {
 
     await page.goto("/");
 
-    await expect(page).toHaveTitle("Cutely Ask Me: ask them cutely, plan it for real");
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Ask them cutely. Plan it for real." }),
-    ).toBeVisible();
-    await expect(page.getByText("Send a cute invite with a No button that runs away.")).toBeVisible();
-    for (const step of ["You ask", "They pick", "You plan"]) {
-      await expect(page.getByRole("heading", { level: 3, name: step, exact: true })).toBeVisible();
+    await expect(page).toHaveTitle("Cutely Ask Me: build your perfect date");
+    await expect(page.getByRole("heading", { level: 1, name: "Build your perfect date." })).toBeVisible();
+    for (const heading of [
+      "Every pick says something.",
+      "What made your best date so good?",
+      "Now ask them.",
+      "Here's your night.",
+      "Keep the proof.",
+      "Then hold on to it.",
+      "So, who are you taking?",
+    ]) {
+      await expect(page.getByRole("heading", { level: 2, name: heading, exact: true })).toHaveCount(1);
     }
-    await expect(page.getByRole("heading", { level: 2, name: "Keep the memory" })).toBeVisible();
-    await expect(page.getByRole("heading", { level: 3, name: "This is the handoff" })).toBeVisible();
 
-    const waitlist = page.getByRole("link", { name: "Join the waitlist" });
-    await expect(waitlist).toHaveCount(2);
-    for (const link of await waitlist.all()) {
-      await expect(link).toHaveAttribute(
-        "href",
-        "https://n8builds.dev/upcoming?interest=cutelyaskme#cutelyaskme",
-      );
-    }
-    const demo = page.getByRole("link", { name: "Try the demo ask Demo" });
-    await expect(demo).toHaveCount(2);
-    for (const link of await demo.all()) {
-      await expect(link).toHaveAttribute("href", "/invite/Your-Name");
-    }
+    await expect(page.getByRole("link", { name: "Join the waitlist" })).toHaveAttribute(
+      "href",
+      "https://n8builds.dev/upcoming?interest=cutelyaskme#cutelyaskme",
+    );
+    await expect(page.getByRole("link", { name: "Try the demo" })).toHaveAttribute("href", "/invite/Your-Name");
     await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/dashboard");
 
     const footer = page.getByRole("contentinfo");
@@ -56,42 +51,148 @@ test.describe("public experience", () => {
     );
     await expect(footer).toContainText("We only email you about launch.");
 
+    // Every scene on the way down, including the ones the 3D loads for.
+    for (const id of ["reflect", "ask", "night", "booth", "gift", "close"]) {
+      await page.locator(`#${id}`).evaluate((node) => node.scrollIntoView());
+      await page.waitForTimeout(250);
+    }
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);
+    // The very bottom still offers the way in, not an empty sky.
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await expect(footer).toBeInViewport();
+    await expect(page.getByRole("link", { name: "Join the waitlist" })).toBeInViewport();
+    await expect(page.locator("#close [data-panel]")).toHaveCSS("opacity", "1");
     expect(errors).toEqual([]);
   });
 
-  test("landing hero runs the real ask, then points on to the demo", async ({ page }) => {
+  test("landing page remembers what a visitor would love, without their name", async ({ page }) => {
+    const saved: { id: string; body: Record<string, unknown> }[] = [];
+    page.on("response", (response) => {
+      if (new URL(response.url()).pathname !== "/api/wishes" || response.status() !== 204) return;
+      const body = response.request().postDataJSON() as Record<string, unknown>;
+      saved.push({ id: String(body.id), body });
+    });
     await page.goto("/");
 
-    const hero = page.getByRole("figure", { name: "A preview of the ask" });
-    await expect(hero.getByText("Will you go on a date with me?")).toBeVisible();
-    // Keyboard attempts dodge once each and the button answers back.
-    await hero.getByRole("button", { name: "No", exact: true }).press("Enter");
-    await expect(hero.getByText(/^".+"$/)).toBeVisible();
+    const deck = page.getByRole("group", { name: /^Date ideas/ });
+    const love = page.getByRole("button", { name: "I'd love that" });
+    await expect(deck).toContainText("Tacos from a truck");
+    await love.click();
+    await expect(deck).toContainText("Stars from a hilltop");
+    // A change of heart puts the card back.
+    await page.getByRole("button", { name: "Undo" }).click();
+    await expect(deck).toContainText("Tacos from a truck");
+    await love.click();
+    await deck.press("ArrowLeft");
+    await deck.press("ArrowRight");
+    for (let left = 5; left > 0; left -= 1) await page.getByRole("button", { name: "Not for me" }).click();
+    await expect(page.getByText("2 places you'd love.")).toBeVisible();
 
-    // With motion on, every dodge keeps the whole No button inside the phone.
+    await page.getByRole("button", { name: "What does it say about me?" }).click();
+    await expect(page.getByRole("heading", { level: 2, name: "You want the night to be loud." })).toBeInViewport();
+
+    await page.getByRole("button", { name: "Laughed all night" }).click();
+    await expect(page.getByText("Then start with something you're both bad at.")).toBeVisible();
+    // It only says thank you once the words are safe, and keeps them if not.
+    const missing = page.getByLabel("What's missing from the island?");
+    await page.route("**/api/wishes", (route) => route.fulfill({ status: 503 }));
+    await missing.fill("Roller skating");
+    await page.getByRole("button", { name: "Send" }).click();
+    await expect(page.getByText("That didn't go through. Press Send to try again.")).toBeVisible();
+    await expect(missing).toHaveValue("Roller skating");
+    await page.unroute("**/api/wishes");
+    await page.getByRole("button", { name: "Send" }).click();
+    await expect(page.getByText("“Roller skating” is on our list.")).toBeVisible();
+    await expect(missing).toHaveValue("");
+
+    // The name is for the page only.
+    await page.getByLabel("Who are you asking?").fill("Sam");
+    await page.getByRole("button", { name: "Heart", exact: true }).click();
+    await page.getByRole("button", { name: "I'd buy this one" }).click();
+    await expect(page.getByRole("button", { name: "Noted. Thank you!" })).toBeVisible();
+
+    await expect.poll(() => saved.at(-1)?.body.gift, { timeout: 15_000 }).toBe("locket");
+    expect(JSON.stringify(saved)).not.toContain("Sam");
+    if (process.env.TURSO_DATABASE_URL) {
+      const client = createClient({ url: process.env.TURSO_DATABASE_URL, authToken: process.env.TURSO_AUTH_TOKEN });
+      const { rows } = await client.execute({ sql: "SELECT * FROM date_wishes WHERE id = ?", args: [saved.at(-1)!.id] });
+      client.close();
+      expect(rows).toHaveLength(1);
+      expect(JSON.parse(String(rows[0].loved))).toEqual(["tacos", "books"]);
+      expect(rows[0]).toMatchObject({ best_part: "laughed", gift: "locket", note: "Roller skating" });
+    }
+  });
+
+  test("landing booth prints a picture that can be saved", async ({ page, isMobile }) => {
+    // A phone browser that can't share a picture, as inside many social apps.
+    await page.addInitScript(() => Object.defineProperty(navigator, "canShare", { value: undefined }));
+    await page.goto("/");
+    await page.locator("#booth").evaluate((node) => node.scrollIntoView());
+    const strip = page.getByRole("img", { name: /^Four photo booth frames/ });
+    await expect(strip).toBeVisible();
+    const save = page.getByRole("button", { name: "Save print" });
+    await expect(save).toBeEnabled({ timeout: 20_000 });
+    // Their own photo, plain red here, takes the first frame. The field empties so it can be chosen again.
+    const photo = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAFElEQVR42mO8IyfHAANMDEgANwcAOHIBID2Vy4IAAAAASUVORK5CYII=", "base64");
+    const photos = page.getByLabel("Use my photos");
+    await photos.setInputFiles({ name: "us.png", mimeType: "image/png", buffer: photo });
+    await expect
+      .poll(() =>
+        strip.evaluate((node) => {
+          const canvas = node as HTMLCanvasElement;
+          const [red, green, blue] = canvas.getContext("2d")!.getImageData(canvas.width * 0.25, canvas.height * 0.2, 1, 1).data;
+          return red - Math.max(green, blue);
+        }),
+      )
+      .toBeGreaterThan(90);
+    await expect(photos).toHaveValue("");
+    await page.getByRole("button", { name: "Booth, 1964" }).click();
+    if (isMobile) {
+      await save.click();
+      const kept = page.getByRole("dialog", { name: "Your picture" });
+      await expect(kept.getByRole("img", { name: "Your picture" })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(kept).toHaveCount(0);
+    } else {
+      const download = page.waitForEvent("download");
+      await save.click();
+      expect((await download).suggestedFilename()).toBe("our-night.png");
+    }
+  });
+
+  test("landing page runs the real ask, then points on to the demo", async ({ page }) => {
+    await page.goto("/");
+
+    const ask = page.getByRole("figure", { name: "A preview of the ask" });
+    await ask.scrollIntoViewIfNeeded();
+    await ask.getByLabel("Who are you asking?").fill("Sam");
+    await expect(ask.getByText("Sam, will you go on a date with me?")).toBeVisible();
+    // Keyboard attempts dodge once each and the button answers back.
+    await ask.getByRole("button", { name: "No", exact: true }).press("Enter");
+    await expect(ask.getByText(/^“.+”$/)).toBeVisible();
+
+    // With motion on, every dodge keeps the whole No button inside the card.
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    const frame = hero.locator("[data-phone-screen]");
-    const decline = hero.getByRole("button", { name: "No", exact: true });
+    const decline = ask.getByRole("button", { name: "No", exact: true });
     for (let attempt = 0; attempt < 6; attempt += 1) {
       if (attempt > 0) await decline.press("Enter");
       await page.waitForTimeout(700);
-      const [screen, button] = await Promise.all([frame.boundingBox(), decline.boundingBox()]);
-      expect(screen).not.toBeNull();
+      const [card, button] = await Promise.all([ask.boundingBox(), decline.boundingBox()]);
+      expect(card).not.toBeNull();
       expect(button).not.toBeNull();
-      expect(button!.x).toBeGreaterThanOrEqual(screen!.x);
-      expect(button!.y).toBeGreaterThanOrEqual(screen!.y);
-      expect(button!.x + button!.width).toBeLessThanOrEqual(screen!.x + screen!.width);
-      expect(button!.y + button!.height).toBeLessThanOrEqual(screen!.y + screen!.height);
+      expect(button!.x).toBeGreaterThanOrEqual(card!.x);
+      expect(button!.y).toBeGreaterThanOrEqual(card!.y);
+      expect(button!.x + button!.width).toBeLessThanOrEqual(card!.x + card!.width);
+      expect(button!.y + button!.height).toBeLessThanOrEqual(card!.y + card!.height);
     }
 
-    await hero.getByRole("button", { name: "Yes!" }).click();
-    await expect(hero.getByRole("status")).toContainText("Yay!");
-    await hero.getByRole("link", { name: "Keep going in the demo" }).click();
-    await expect(page).toHaveURL(/\/invite\/Your-Name$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Your Name..." })).toBeVisible();
+    await ask.getByRole("button", { name: "Yes!" }).click();
+    await expect(ask.getByRole("status")).toContainText("Sam said yes!");
+    await ask.getByRole("link", { name: "See the full invite" }).click();
+    await expect(page).toHaveURL(/\/invite\/Sam$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Sam..." })).toBeVisible();
   });
 
   test("unknown paths answer 404 with the app's not-found page", async ({ page }) => {

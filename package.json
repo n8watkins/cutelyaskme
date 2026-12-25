@@ -23,6 +23,7 @@
     "cf-typegen": "wrangler types --env-interface CloudflareEnv --strict-vars=false cloudflare-env.d.ts",
     "lint": "eslint",
     "db:migrate": "dotenv -e .env.local -- node scripts/migrate.mjs",
+    "wishes": "dotenv -e .env.local -- node scripts/wishes-report.mjs",
     "db:migrate:validate-copy": "node scripts/validate-migration-copy.mjs",
     "test": "vitest run",
     "test:e2e": "playwright test",
@@ -51,6 +52,7 @@
     "react-dom": "19.3.1",
     "suncalc": "^1.9.0",
     "tailwind-merge": "^3.6.0",
+    "three": "0.188.0",
     "web-push": "^3.6.7"
   },
   "devDependencies": {
@@ -63,6 +65,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/suncalc": "^1.9.2",
+    "@types/three": "^0.188.0",
     "@types/web-push": "^3.6.4",
     "dotenv-cli": "^11.0.0",
     "eslint": "^9",

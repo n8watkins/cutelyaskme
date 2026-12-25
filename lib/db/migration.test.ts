@@ -34,6 +34,7 @@ describe("wave 0 migration", () => {
         expect.arrayContaining([
           "app_migrations",
           "date_plans",
+          "date_wishes",
           "invites",
           "notification_jobs",
           "plan_stops",
@@ -49,6 +50,7 @@ describe("wave 0 migration", () => {
         "0002_notification_outbox_expansion.sql",
         "0003_plan_timezone_verification.sql",
         "0004_timezone_backfill_manifest.sql",
+        "0005_date_wishes.sql",
       ]);
     } finally {
       client.close();
@@ -162,6 +164,7 @@ describe("wave 0 migration", () => {
         "0002_notification_outbox_expansion.sql",
         "0003_plan_timezone_verification.sql",
         "0004_timezone_backfill_manifest.sql",
+        "0005_date_wishes.sql",
       ]);
       migratedClient.close();
     } finally {
