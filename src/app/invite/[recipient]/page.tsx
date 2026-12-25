@@ -3,7 +3,7 @@ import { DatePlanner } from "@/components/date-planner/DatePlanner";
 import { db } from "@/lib/db";
 import { invites } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
-import { formatRecipientName } from "@/lib/planner-copy";
+import { formatName, formatRecipientName } from "@/lib/planner-copy";
 
 type InvitePageProps = {
   params: Promise<{ recipient: string }>;
@@ -94,7 +94,7 @@ export default async function InvitePage({ params }: InvitePageProps) {
 
     return (
       <DatePlanner
-        recipientName={formatRecipientName(invite.recipientName)}
+        recipientName={formatName(invite.recipientName)}
         inviteToken={invite.token}
         location={invite.location ?? null}
         avatarSrc={invite.senderAvatarSrc ?? null}

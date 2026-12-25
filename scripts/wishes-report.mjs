@@ -42,7 +42,7 @@ try {
 
   const notes = rows.filter((row) => row.note);
   console.log(`\nMissing from the island (${notes.length})`);
-  for (const row of notes.slice(0, 40)) console.log(`  ${String(row.updated_at).slice(0, 10)}  ${row.note}`);
+  for (const row of notes) console.log(`  ${String(row.updated_at).slice(0, 10)}  ${row.note}`);
 } finally {
   client.close();
 }

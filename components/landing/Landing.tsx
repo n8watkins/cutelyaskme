@@ -224,6 +224,8 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
   useEffect(() => {
     const lens = window.visualViewport;
     const look = () => root.current?.toggleAttribute("data-zoomed", (lens?.scale ?? 1) > 1.15);
+    // A page that is loaded again can start out zoomed in.
+    look();
     lens?.addEventListener("resize", look);
     return () => lens?.removeEventListener("resize", look);
   }, []);
@@ -324,6 +326,7 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
               loved={loved}
               passed={passed}
               still={still}
+              live={stage === "live"}
               onChoose={(id, yes) => setPicks((all) => [...all, { id, yes }])}
               onUndo={() => setPicks((all) => all.slice(0, -1))}
               onRestart={() => {
@@ -440,8 +443,7 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
             <Keepsake
               gift={gift}
               words={words}
-              vote={vote}
-              failed={failed && saved?.vote !== vote}
+              vote={vote !== gift ? null : !wishes || saved?.vote === vote ? "saved" : failed ? "failed" : "sending"}
               onGift={setGift}
               onWords={setWords}
               onVote={(id) => {

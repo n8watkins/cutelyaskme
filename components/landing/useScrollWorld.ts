@@ -10,7 +10,9 @@ const clamp = (n: number) => Math.min(1, Math.max(0, n));
  * `data-scene` drive the camera: it holds while one fills the screen and
  * travels between them. Blocks marked `data-panel` fade as they leave, so the
  * island has the screen to itself on the way. `view` is as tall as the screen
- * with the browser's own bars on it.
+ * with the browser's own bars on it, like the scenes are. The window's own
+ * height won't do: it grows when the bars hide, and Safari changes it a moment
+ * before the page follows.
  */
 export function useScrollWorld(
   root: RefObject<HTMLElement | null>,
@@ -29,12 +31,11 @@ export function useScrollWorld(
     if (!main) return;
     let scenes: { top: number; end: number }[] = [];
     let panels: { node: HTMLElement; top: number; end: number }[] = [];
-    const size = () => `${document.documentElement.clientWidth} ${view.current?.clientHeight}`;
-    let was = size();
+    const size = () => ({ width: document.documentElement.clientWidth, height: view.current?.clientHeight || window.innerHeight });
+    let screen = size();
 
     const update = () => {
       const y = window.scrollY;
-      const screen = window.innerHeight;
       let index = 0;
       while (index < scenes.length - 1 && y >= scenes[index + 1].top) index += 1;
       const here = scenes[index];
@@ -46,7 +47,7 @@ export function useScrollWorld(
       report.current(state.current);
 
       for (const { node, top, end } of panels) {
-        const away = (y < top ? top - y : y > end ? y - end : 0) / screen;
+        const away = (y < top ? top - y : y > end ? y - end : 0) / screen.height;
         const shown = still ? 1 : 1 - clamp((away - 0.1) / 0.42);
         node.style.opacity = shown === 1 ? "" : shown.toFixed(3);
       }
@@ -56,19 +57,25 @@ export function useScrollWorld(
       const span = (node: HTMLElement) => {
         const box = node.getBoundingClientRect();
         const top = box.top + y;
-        return { top, end: top + Math.max(0, box.height - window.innerHeight) };
+        return { top, end: top + Math.max(0, box.height - screen.height) };
       };
       scenes = [...main.querySelectorAll<HTMLElement>("[data-scene]")].map(span);
       panels = [...main.querySelectorAll<HTMLElement>("[data-panel]")].map((node) => ({ node, ...span(node) }));
     };
     const refresh = () => {
-      // Turning a phone changes every height on the page. Stay with the scene that was on
-      // the screen, also when Safari gives the new width first and the new heights later.
+      // Every height on the page follows the screen's, so a new size means going back to the
+      // same point in the story. The height can change on its own: in Safari a moment after
+      // a turn, and in some apps' browsers when their bars hide or the keyboard opens.
       const { index, t, local } = state.current;
-      const turned = was !== (was = size());
+      const { width, height } = screen;
+      screen = size();
       measure();
-      const { top, end } = scenes[index];
-      if (turned) window.scrollTo({ top: t > 0.5 ? scenes[index + 1].top : top + (end - top) * local, behavior: "instant" });
+      if (screen.width !== width || screen.height !== height) {
+        const { top, end } = scenes[index];
+        // A turned phone shows the nearest scene, not the empty stretch between two.
+        const way = screen.width !== width ? Math.round(t) : t;
+        window.scrollTo({ top: way > 0 ? end + (scenes[index + 1].top - end) * way : top + (end - top) * local, behavior: "instant" });
+      }
       update();
     };
 

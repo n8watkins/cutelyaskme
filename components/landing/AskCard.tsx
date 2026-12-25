@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import { EvasiveNoButton } from "@/components/date-planner/EvasiveNoButton";
+import { slugForName } from "@/lib/planner-copy";
 import { field, primary, quiet, sheet } from "./ui";
 
 type AskCardProps = {
@@ -20,9 +21,6 @@ export function AskCard({ name, onName, onYes, inviteBase }: AskCardProps) {
   const [retort, setRetort] = useState("");
   const [saidYes, setSaidYes] = useState(false);
   const who = name.trim();
-  // Slugs become names again on the invite: "mary-jane" reads "Mary Jane". Marks and
-  // apostrophes stay with their letters, so "प्रिया" and "D’Angelo" come back whole.
-  const slug = who.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}'’]*/gu)?.join("-") ?? "Your-Name";
 
   function answer(said: boolean) {
     focused.current = document.activeElement !== document.body;
@@ -41,7 +39,7 @@ export function AskCard({ name, onName, onYes, inviteBase }: AskCardProps) {
           <p className="mt-2 max-w-[19rem] text-pretty font-semibold leading-snug text-muted">
             In the real one, they pick the day, the food and the mood next. Then you plan the real spots.
           </p>
-          <a ref={invite} href={`${inviteBase}/invite/${encodeURIComponent(slug)}`} target="_blank" className={`${primary} mt-5 px-7`}>
+          <a ref={invite} href={`${inviteBase}/invite/${encodeURIComponent(slugForName(who) || "Your-Name")}`} target="_blank" className={`${primary} mt-5 px-7`}>
             See the full invite
           </a>
           <button

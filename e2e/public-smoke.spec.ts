@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 import { createClient } from "@libsql/client";
 
 test.describe("public experience", () => {
@@ -143,9 +143,13 @@ test.describe("public experience", () => {
     for (let left = 7; left > 0; left -= 1) await page.getByRole("button", { name: "Not for me" }).click();
     await expect.poll(() => saved.at(-1)?.loved, { timeout: 15_000 }).toEqual(["tacos"]);
 
-    // A vote that never arrived isn't counted as one, and a second tap sends it.
-    await page.route("**/api/wishes", (route) => route.fulfill({ status: 503 }));
+    // It only says thank you once the vote is safe. One that never arrived isn't counted, and a second tap sends it.
+    const held: Route[] = [];
+    await page.route("**/api/wishes", (route) => void held.push(route));
     await page.getByRole("button", { name: "I'd buy this one" }).click();
+    await expect(page.getByRole("button", { name: "Sending…" })).toBeVisible();
+    await expect.poll(() => held.length).toBe(1);
+    await held[0].fulfill({ status: 503 });
     await expect(page.getByText("That didn't go through. Tap it again to send it.")).toBeVisible();
     await page.unroute("**/api/wishes");
     await page.getByRole("button", { name: "I'd buy this one" }).click();
@@ -215,6 +219,26 @@ test.describe("public experience", () => {
     }
   });
 
+  test("landing page doesn't jump when an app's browser hides its bars", async ({ page }) => {
+    await page.goto("/");
+    // The height the page is laid out for, and how far a visitor is on the way from the night to the photo booth.
+    const look = (to?: number) =>
+      page.evaluate((to) => {
+        const [night, booth] = ["night", "booth"].map((id) => document.getElementById(id)!.getBoundingClientRect());
+        const end = night.bottom - window.innerHeight;
+        if (to) window.scrollBy({ top: end + (booth.top - end) * to, behavior: "instant" });
+        return [Math.round(night.height / 4.3), Number((-end / (booth.top - end)).toFixed(2))];
+      }, to);
+    await look(0.3);
+    // The page has seen them get there.
+    await expect(page.locator("[data-tone]")).toHaveAttribute("data-tone", "night");
+    const { width, height } = page.viewportSize()!;
+    for (const tall of [height + 60, height]) {
+      await page.setViewportSize({ width, height: tall });
+      await expect.poll(() => look()).toEqual([tall, 0.3]);
+    }
+  });
+
   test("landing page shows its island, its words and its swipe with motion on", async ({ page, browserName, isMobile }) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/");
@@ -257,15 +281,17 @@ test.describe("public experience", () => {
     await expect(strip).toBeVisible();
     const save = page.getByRole("button", { name: "Save print" });
     await expect(save).toBeEnabled({ timeout: 20_000 });
-    // Four pictures of the night. Blank frames would only have the film's grain in them.
-    const colours = await strip.evaluate((node) => {
-      const canvas = node as HTMLCanvasElement;
-      const { data } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.width);
-      const seen = new Set<number>();
-      for (let i = 0; i < data.length; i += 4) seen.add(((data[i] >> 4) << 8) + ((data[i + 1] >> 4) << 4) + (data[i + 2] >> 4));
-      return seen.size;
-    });
-    expect(colours).toBeGreaterThan(400);
+    // Four pictures of the night. A blank frame would only have the film's grain in it.
+    const colours = await strip.evaluate((node) =>
+      [0, 1, 2, 3].map((frame) => {
+        const ctx = (node as HTMLCanvasElement).getContext("2d")!;
+        const { data } = ctx.getImageData(22 + (frame % 2) * 442, 22 + Math.floor(frame / 2) * 442, 420, 420);
+        const seen = new Set<number>();
+        for (let i = 0; i < data.length; i += 4) seen.add(((data[i] >> 4) << 8) + ((data[i + 1] >> 4) << 4) + (data[i + 2] >> 4));
+        return seen.size;
+      }),
+    );
+    expect(Math.min(...colours)).toBeGreaterThan(200);
     // Their own photos, plain red and plain blue here, take the first frames one after
     // the other. The field empties so the same one can be chosen again.
     const plain = async (colour: string) => {

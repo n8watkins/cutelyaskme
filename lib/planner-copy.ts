@@ -1,19 +1,26 @@
-export function formatRecipientName(value?: string) {
-  if (!value) {
-    return "Hey";
-  }
+/** A name the way it was typed, with a capital on every word. McKenna, D'Angelo and JJ keep theirs. */
+export function formatName(name: string) {
+  return (
+    name
+      .trim()
+      .split(" ")
+      .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+      .join(" ") || "Hey"
+  );
+}
 
-  const decoded = decodeURIComponent(value).replace(/[-_]+/g, " ").trim();
+/** The name in an invite link: "mary-jane" reads "Mary Jane". */
+export function formatRecipientName(slug = "") {
+  return formatName(decodeURIComponent(slug).replace(/[-_]+/g, " "));
+}
 
-  if (!decoded) {
-    return "Hey";
-  }
-
-  return decoded
-    .split(" ")
-    // Only the first letter: McKenna, D'Angelo and JJ are spelled the way they were typed.
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
+/**
+ * The other way round, a name as the end of an invite link. What belongs to a
+ * letter stays with it, so "प्रिया" and "D’Angelo" come back whole: marks,
+ * apostrophes, the Hebrew geresh, and the invisible joiners some scripts use.
+ */
+export function slugForName(name: string) {
+  return (name.match(/[\p{L}\p{N}][\p{L}\p{M}\p{N}\p{Join_Control}'’\u05f3]*/gu) ?? []).join("-");
 }
 
 export const noButtonLabels = [

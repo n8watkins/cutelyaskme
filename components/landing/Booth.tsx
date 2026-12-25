@@ -25,6 +25,8 @@ export function Booth({ frames, here, caption, fontFamily, filter, onFilter, own
   const chooser = useRef<HTMLInputElement>(null);
   const [problem, setProblem] = useState("");
   const [printed, setPrinted] = useState(false);
+  // Goes up when the photos come out, so one that is still opening then stays out too.
+  const cleared = useRef(0);
 
   // Kept apart from the printing, so a name being typed doesn't develop the film again for every letter.
   const developed = useMemo(() => frames && developFrames(frames, filter), [frames, filter]);
@@ -38,8 +40,11 @@ export function Booth({ frames, here, caption, fontFamily, filter, onFilter, own
 
   async function add(files: FileList | null) {
     if (!files?.length) return;
+    const before = cleared.current;
     try {
-      onOwnPhotos(await Promise.all([...files].slice(0, 4).map(squareFrom)));
+      const added = await Promise.all([...files].slice(0, 4).map(squareFrom));
+      if (cleared.current !== before) return;
+      onOwnPhotos(added);
       setProblem("");
     } catch {
       setProblem("That file didn't open. Try a JPEG or PNG.");
@@ -108,6 +113,7 @@ export function Booth({ frames, here, caption, fontFamily, filter, onFilter, own
             <button
               type="button"
               onClick={() => {
+                cleared.current += 1;
                 setProblem("");
                 onClear();
                 // This button goes away now, so its focus goes back to choosing.

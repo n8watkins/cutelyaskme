@@ -13,6 +13,8 @@ type IdeaDeckProps = {
   loved: readonly IdeaId[];
   passed: readonly IdeaId[];
   still: boolean;
+  /** The island is the 3D one, which turns under a finger. Otherwise it's a picture. */
+  live: boolean;
   onChoose: (id: IdeaId, yes: boolean) => void;
   onUndo: () => void;
   onRestart: () => void;
@@ -20,7 +22,7 @@ type IdeaDeckProps = {
 };
 
 /** One idea at a time. Right goes on the island, left goes away. */
-export function IdeaDeck({ art, loved, passed, still, onChoose, onUndo, onRestart, onDone }: IdeaDeckProps) {
+export function IdeaDeck({ art, loved, passed, still, live, onChoose, onUndo, onRestart, onDone }: IdeaDeckProps) {
   const deck = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const done = useRef<HTMLButtonElement>(null);
@@ -72,13 +74,18 @@ export function IdeaDeck({ art, loved, passed, still, onChoose, onUndo, onRestar
     setLean(null);
   }
 
+  /** The swipe is over. Past the line the card goes, short of it it comes back. */
+  function letGo() {
+    const held = drag.current;
+    drag.current = null;
+    if (held && Math.abs(held.x) > THROW) choose(held.x > 0, held.x);
+    else settle();
+  }
+
   const down = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
-    // A second finger is a pinch, not a swipe.
-    if (!event.isPrimary) {
-      drag.current = null;
-      return settle();
-    }
+    // A second finger is a pinch, not a swipe, so it ends the one under way.
+    if (!event.isPrimary) return letGo();
     drag.current = { id: event.pointerId, from: event.clientX, x: 0 };
     event.currentTarget.setPointerCapture(event.pointerId);
   };
@@ -88,14 +95,7 @@ export function IdeaDeck({ art, loved, passed, still, onChoose, onUndo, onRestar
     move(drag.current.x);
   };
   const up = (event: PointerEvent<HTMLDivElement>) => {
-    const held = drag.current;
-    if (held?.id !== event.pointerId) return;
-    drag.current = null;
-    if (Math.abs(held.x) > THROW) {
-      choose(held.x > 0, held.x);
-      return;
-    }
-    settle();
+    if (drag.current?.id === event.pointerId) letGo();
   };
   const keys = (event: KeyboardEvent) => {
     if (event.key === "ArrowRight") choose(true);
@@ -149,7 +149,7 @@ export function IdeaDeck({ art, loved, passed, still, onChoose, onUndo, onRestar
             <p className="text-2xl font-black tracking-[-0.02em]">
               {loved.length === 0 ? "A very quiet island." : loved.length === IDEAS.length ? "All eight. A full island." : `${loved.length} ${loved.length === 1 ? "place" : "places"} you'd love.`}
             </p>
-            <p className="mt-1 text-balance font-semibold text-muted">Drag the island to look around, or tap a place.</p>
+            {live ? <p className="mt-1 text-balance font-semibold text-muted">Drag the island to look around, or tap a place.</p> : null}
           </div>
         )}
         {thrown.map((one) => (

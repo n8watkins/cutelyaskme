@@ -31,8 +31,8 @@ export const IDEAS: readonly Idea[] = [
     mood: "lively",
     hour: 0.42,
     moment: "Order one of everything and split it.",
-    place: "Grand Central Market",
-    area: "Downtown",
+    place: "Leo's Tacos Truck",
+    area: "Mid-City",
   },
   {
     id: "stars",
