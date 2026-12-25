@@ -83,7 +83,7 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
     setStop(state.index < 3 ? 0 : state.index > 3 || state.t > 0 ? 2 : state.local < 0.3 ? 0 : state.local < 0.7 ? 1 : 2);
     setNear(state.index + (state.t > 0.55 ? 1 : 0));
   }, []);
-  const scroll = useScrollWorld(root, still, onMove);
+  const scroll = useScrollWorld(root, view, still, onMove);
 
   useEffect(() => {
     let live = true;

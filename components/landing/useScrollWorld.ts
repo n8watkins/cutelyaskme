@@ -9,9 +9,15 @@ const clamp = (n: number) => Math.min(1, Math.max(0, n));
  * Turns native scrolling into a place in the story. Sections marked
  * `data-scene` drive the camera: it holds while one fills the screen and
  * travels between them. Blocks marked `data-panel` fade as they leave, so the
- * island has the screen to itself on the way.
+ * island has the screen to itself on the way. `view` is as tall as the screen
+ * with the browser's own bars on it.
  */
-export function useScrollWorld(root: RefObject<HTMLElement | null>, still: boolean, onMove: (state: ScrollState) => void) {
+export function useScrollWorld(
+  root: RefObject<HTMLElement | null>,
+  view: RefObject<HTMLElement | null>,
+  still: boolean,
+  onMove: (state: ScrollState) => void,
+) {
   const state = useRef<ScrollState>({ index: 0, t: 0, local: 0 });
   const report = useRef(onMove);
   useEffect(() => {
@@ -23,7 +29,8 @@ export function useScrollWorld(root: RefObject<HTMLElement | null>, still: boole
     if (!main) return;
     let scenes: { top: number; end: number }[] = [];
     let panels: { node: HTMLElement; top: number; end: number }[] = [];
-    let width = document.documentElement.clientWidth;
+    const size = () => `${document.documentElement.clientWidth} ${view.current?.clientHeight}`;
+    let was = size();
 
     const update = () => {
       const y = window.scrollY;
@@ -55,10 +62,10 @@ export function useScrollWorld(root: RefObject<HTMLElement | null>, still: boole
       panels = [...main.querySelectorAll<HTMLElement>("[data-panel]")].map((node) => ({ node, ...span(node) }));
     };
     const refresh = () => {
-      // Turning a phone changes every height on the page. Stay with the scene that was on the screen.
+      // Turning a phone changes every height on the page. Stay with the scene that was on
+      // the screen, also when Safari gives the new width first and the new heights later.
       const { index, t, local } = state.current;
-      const turned = width !== document.documentElement.clientWidth;
-      width = document.documentElement.clientWidth;
+      const turned = was !== (was = size());
       measure();
       const { top, end } = scenes[index];
       if (turned) window.scrollTo({ top: t > 0.5 ? scenes[index + 1].top : top + (end - top) * local, behavior: "instant" });
@@ -75,7 +82,7 @@ export function useScrollWorld(root: RefObject<HTMLElement | null>, still: boole
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", refresh);
     };
-  }, [root, still]);
+  }, [root, view, still]);
 
   return state;
 }

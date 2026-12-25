@@ -198,6 +198,8 @@ test.describe("public experience", () => {
     await page.goto("/");
     const stop = page.getByRole("group", { name: "Stops" }).getByRole("button").nth(1);
     await stop.click();
+    // Safari tells the page about a scroll a moment later. Nobody turns a phone that fast.
+    await expect(stop).toHaveAttribute("aria-current", "step");
     const { width, height } = page.viewportSize()!;
     for (const size of [{ width: height, height: width }, { width, height }]) {
       await page.setViewportSize(size);

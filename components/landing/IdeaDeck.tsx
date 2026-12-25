@@ -109,11 +109,13 @@ export function IdeaDeck({ art, loved, passed, still, onChoose, onUndo, onRestar
 
   return (
     <div className="w-full">
-      {/* Every layer is a grid, so the card grows with a visitor's larger text. */}
+      {/* Every layer is a grid, so the card grows with a visitor's larger text. The keys make the
+          last word a new box: Safari would leave the keyboard focus on the old one. */}
       <div className="relative mx-auto grid min-h-[9.25rem] w-full max-w-md lg:mx-0">
         {top ? (
           // The whole deck takes the swipe, so a quick finger that lands behind a card still on its way out counts.
           <div
+            key="deck"
             ref={deck}
             data-idea-card
             role="group"
@@ -143,7 +145,7 @@ export function IdeaDeck({ art, loved, passed, still, onChoose, onUndo, onRestar
             </div>
           </div>
         ) : (
-          <div className="flex flex-col items-center justify-center rounded-[30px] bg-white/92 px-5 py-4 text-center shadow-[0_18px_44px_rgba(58,37,48,0.16)]">
+          <div key="done" className="flex flex-col items-center justify-center rounded-[30px] bg-white/92 px-5 py-4 text-center shadow-[0_18px_44px_rgba(58,37,48,0.16)]">
             <p className="text-2xl font-black tracking-[-0.02em]">
               {loved.length === 0 ? "A very quiet island." : loved.length === IDEAS.length ? "All eight. A full island." : `${loved.length} ${loved.length === 1 ? "place" : "places"} you'd love.`}
             </p>
