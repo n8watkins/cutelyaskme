@@ -2,6 +2,9 @@ import { expect, test, type Page, type Route } from "@playwright/test";
 import { createClient } from "@libsql/client";
 
 test.describe("public experience", () => {
+  // Without a graphics card, the home page's 3D takes most of the time, and a slow machine needs more of it.
+  test.describe.configure({ timeout: 60_000 });
+
   // Fixed device timezone so the detected-timezone default is deterministic.
   test.use({ timezoneId: "America/Los_Angeles" });
 
