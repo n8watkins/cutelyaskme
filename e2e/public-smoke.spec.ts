@@ -222,8 +222,11 @@ test.describe("public experience", () => {
     }
     // At the end there's no page left below to make up for a height that comes late.
     await page.setViewportSize({ width: height, height: width });
-    await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
-    await expect(page.locator("[data-tone]")).toHaveAttribute("data-tone", "day");
+    await expect(async () => {
+      // Too early, and the page is still on its way back to its stop.
+      await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+      await expect(page.locator("[data-tone]")).toHaveAttribute("data-tone", "day", { timeout: 1000 });
+    }).toPass({ timeout: 15_000 });
     await page.setViewportSize({ width, height });
     await expect
       .poll(() => page.evaluate(() => [window.innerWidth, Math.abs(Math.round(document.getElementById("close")!.getBoundingClientRect().top / 4))]), { timeout: 15_000 })
@@ -235,8 +238,14 @@ test.describe("public experience", () => {
     await page.goto("/");
     const { width, height } = page.viewportSize()!;
     const field = page.getByLabel("Who are you asking?");
+    const past = (id: string, by: number) =>
+      page.evaluate(([id, by]) => window.scrollBy({ top: document.getElementById(id)!.getBoundingClientRect().top + by, behavior: "instant" }), [id, by] as const);
+    // Once the page has seen them pass the booth, it's running.
+    await past("booth", 0);
+    await expect(page.locator("[data-tone]")).toHaveAttribute("data-tone", "night");
     // A little past the top of the scene, where a thumb would leave it.
-    await page.evaluate(() => window.scrollBy({ top: document.getElementById("ask")!.getBoundingClientRect().top + 40, behavior: "instant" }));
+    await past("ask", 40);
+    await expect(page.locator("[data-tone]")).toHaveAttribute("data-tone", "day");
     await field.focus();
     // In some apps the page gets as short as what the keyboard leaves, and the scenes with it.
     for (const tall of [340, height]) {
@@ -528,7 +537,7 @@ test.describe("public experience", () => {
     try {
       await page.goto(`/invite/${token}`);
       // Their name, the way the sender typed it.
-      await expect(page.getByRole("heading", { level: 1, name: "Anne-Marie 100%..." })).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1, name: "Anne-Marie 100%...", exact: true })).toBeVisible();
       expect(
         await page.evaluate(() =>
           window.matchMedia("(prefers-reduced-motion: reduce)").matches,

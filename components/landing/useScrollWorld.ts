@@ -22,10 +22,10 @@ export function useScrollWorld(
 ) {
   const scroll = useRef<ScrollState>({ index: 0, t: 0, local: 0 });
   const scenes = useRef<{ id: string; top: number; end: number }[]>([]);
-  // Where the page was last put, or where a button is taking it: `left` to go, there by `until`.
-  // Null once the visitor has moved on. Before that, it counts more than where the page is: with
-  // Safari's old heights, a turned phone's page can be too short to get there.
-  const goal = useRef<{ index: number; local: number; y: number; left: number; until: number } | null>(null);
+  // Where the page was last put, or where a button is taking it. Null once the visitor has moved
+  // on. Before that, it counts more than where the page is: with Safari's old heights, a turned
+  // phone's page can be too short to get there.
+  const goal = useRef<{ index: number; local: number; y: number; there: boolean } | null>(null);
   const report = useRef(onMove);
   useEffect(() => {
     report.current = onMove;
@@ -37,14 +37,14 @@ export function useScrollWorld(
     let panels: { node: HTMLElement; top: number; end: number }[] = [];
     const size = () => ({ width: document.documentElement.clientWidth, height: view.current?.clientHeight || window.innerHeight });
     let screen = size();
-    // The text field in use, while it's on the screen. The keyboard mustn't push it off.
+    // The text field in use, while all of it is on the screen. The keyboard mustn't push it off.
     let typing: HTMLInputElement | null = null;
     const lookForField = () => {
       const field = document.activeElement;
       typing = null;
       if (!(field instanceof HTMLInputElement) || field.type !== "text") return;
       const { top, bottom } = field.getBoundingClientRect();
-      if (bottom > 0 && top < window.innerHeight) typing = field;
+      if (top >= 0 && bottom <= window.innerHeight) typing = field;
     };
 
     const update = () => {
@@ -82,7 +82,7 @@ export function useScrollWorld(
      * same point in the story. The height can change on its own: in Safari a moment after
      * a turn, and in some apps' browsers when their bars hide or the keyboard opens.
      */
-    const goBack = (turned: boolean) => {
+    const goBack = (turned: boolean, shorter: boolean) => {
       let { index, t, local } = goal.current ? { ...goal.current, t: 0 } : scroll.current;
       if (turned) {
         // The nearest scene, not the empty stretch between two.
@@ -92,13 +92,16 @@ export function useScrollWorld(
       measure();
       const { top, end } = scenes.current[index];
       window.scrollTo({ top: t > 0 ? end + (scenes.current[index + 1].top - end) * t : top + (end - top) * local, behavior: "instant" });
-      typing?.scrollIntoView({ block: "nearest", behavior: "instant" });
-      goal.current = t > 0 ? null : { index, local, y: window.scrollY, left: 0, until: 0 };
+      if (shorter) typing?.scrollIntoView({ block: "nearest", behavior: "instant" });
+      goal.current = t > 0 ? null : { index, local, y: window.scrollY, there: true };
     };
+    let turnedAt = -Infinity;
     const refresh = () => {
       const { width, height } = screen;
       screen = size();
-      if (screen.width !== width || screen.height !== height) goBack(screen.width !== width);
+      if (screen.width !== width) turnedAt = performance.now();
+      // Heights that come a moment after the width are still part of the turn.
+      if (screen.width !== width || screen.height !== height) goBack(performance.now() - turnedAt < 1000, screen.height < height);
       else measure();
       update();
     };
@@ -107,12 +110,15 @@ export function useScrollWorld(
       // A new size moves the page as well, and that isn't the visitor.
       if (width !== screen.width || height !== screen.height) return refresh();
       if (goal.current) {
-        // A glide only comes closer, and soon arrives. Anything else is the visitor.
-        const left = Math.abs(window.scrollY - goal.current.y);
-        if (left > goal.current.left + 1 || (left > 1 && performance.now() > goal.current.until)) goal.current = null;
-        else goal.current.left = left;
+        const there = Math.abs(window.scrollY - goal.current.y) <= 1;
+        if (goal.current.there && !there) goal.current = null;
+        else goal.current.there = there;
       }
       update();
+    };
+    // A glide is over when a finger, a wheel or a key takes over, or when it stops short.
+    const endGlide = () => {
+      if (!goal.current?.there) goal.current = null;
     };
 
     measure();
@@ -122,11 +128,14 @@ export function useScrollWorld(
     window.addEventListener("scroll", move, { passive: true });
     window.addEventListener("resize", refresh);
     main.addEventListener("focusin", lookForField);
+    const enders = ["pointerdown", "wheel", "keydown", "scrollend"];
+    for (const type of enders) window.addEventListener(type, endGlide, { capture: true, passive: true });
     return () => {
       watcher.disconnect();
       window.removeEventListener("scroll", move);
       window.removeEventListener("resize", refresh);
       main.removeEventListener("focusin", lookForField);
+      for (const type of enders) window.removeEventListener(type, endGlide, { capture: true });
     };
   }, [root, view, still]);
 
@@ -137,7 +146,7 @@ export function useScrollWorld(
       if (index < 0) return;
       const { top, end } = scenes.current[index];
       const y = top + (end - top) * local;
-      goal.current = { index, local, y, left: Math.abs(window.scrollY - y), until: performance.now() + 1000 };
+      goal.current = { index, local, y, there: false };
       window.scrollTo({ top: y, behavior: still ? "auto" : "smooth" });
     },
     [still],

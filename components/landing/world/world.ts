@@ -731,8 +731,12 @@ export class World {
     const s1 = near(s0, slotAngle(stop[1]));
     const s2 = near(s1, slotAngle(stop[2]));
     const boothAngle = near(s2, slotAngle(BOOTH));
-    const legOne = smooth(0.2, 0.4, local);
-    const legTwo = smooth(0.6, 0.8, local);
+    // The way to a scene ends at its start, however far down this one goes.
+    const inside = (id: SectionId) => (SECTIONS[index] === id ? local : 0);
+    const read = inside("reflect");
+    const passed = inside("night");
+    const legOne = smooth(0.2, 0.4, passed);
+    const legTwo = smooth(0.6, 0.8, passed);
     const nightAngle = legTwo > 0 ? mix(s1, s2, legTwo) : mix(s0, s1, legOne);
     const moving = Math.sin(legOne * Math.PI) + Math.sin(legTwo * Math.PI);
     const idle = this.reduced ? 0 : Math.sin(this.time * 0.16) * 0.1;
@@ -747,12 +751,12 @@ export class World {
         case "build":
           return { target: new THREE.Vector3(0, 0.7, 0), theta: this.focus + idle + spun, phi: 0.4, r: wide ? 8.2 : short ? 9.4 : 7.35, vx: wide ? 0.2 : 0, vy: wide ? 0.05 : short ? -0.07 : -0.03, tod: 0.02 };
         case "reflect":
-          return { target: new THREE.Vector3(0, 0.6, 0), theta: this.focus + 0.75 + (this.reduced ? 0 : local * 1.3) + idle * 2 + spun, phi: 0.62, r: wide ? 9.2 : mix(8.6, 10.4, local), vx: wide ? -0.22 : 0, vy: wide ? 0.02 : mix(-0.27, -0.33, local), tod: 0.24 };
+          return { target: new THREE.Vector3(0, 0.6, 0), theta: this.focus + 0.75 + (this.reduced ? 0 : read * 1.3) + idle * 2 + spun, phi: 0.62, r: wide ? 9.2 : mix(8.6, 10.4, read), vx: wide ? -0.22 : 0, vy: wide ? 0.02 : mix(-0.27, -0.33, read), tod: 0.24 };
         case "ask":
           return { target: onRing(askAngle, PATH - 0.35, 0.72), theta: askAngle + 0.12 + idle, phi: 0.12, r: wide ? 2.7 : short ? 2.2 : 1.75, vx: wide ? 0.2 : 0, vy: wide ? 0.12 : short ? -0.345 : -0.31, tod: 0.4 };
         case "night": {
           const far = moving * 1.5;
-          return { target: onRing(nightAngle, PATH - 0.95 - moving * 0.4, 1.12), theta: nightAngle + 0.1 + idle * 0.6, phi: 0.17 + moving * 0.07, r: (wide ? 3.5 : short ? 2.7 : 2.35) + far, vx: wide ? 0.17 : 0, vy: wide ? 0.08 : short ? -0.15 : -0.06, tod: mix(0.42, 0.76, smooth(0.12, 0.92, local)) };
+          return { target: onRing(nightAngle, PATH - 0.95 - moving * 0.4, 1.12), theta: nightAngle + 0.1 + idle * 0.6, phi: 0.17 + moving * 0.07, r: (wide ? 3.5 : short ? 2.7 : 2.35) + far, vx: wide ? 0.17 : 0, vy: wide ? 0.08 : short ? -0.15 : -0.06, tod: mix(0.42, 0.76, smooth(0.12, 0.92, passed)) };
         }
         case "booth":
           return { target: onRing(boothAngle, RING + 0.3, 1.0), theta: boothAngle - 0.14 + idle * 0.5, phi: 0.12, r: wide ? 3.2 : 2.35, vx: wide ? 0.24 : 0, vy: wide ? 0.1 : -0.19, tod: 0.8 };

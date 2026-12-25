@@ -14,8 +14,8 @@ export const quiet = `inline-flex min-h-11 items-center justify-center rounded-f
 export const chip = `inline-flex min-h-11 items-center justify-center rounded-full font-bold focus-visible:ring-pink ${press}`;
 
 export const sheet = "rounded-[32px] bg-white/94 text-ink shadow-[0_24px_70px_rgba(58,37,48,0.22)] backdrop-blur-md";
-/** Scrolled to, a field stays clear of the header. */
-export const field = "w-full scroll-my-20 rounded-2xl border-2 border-petal bg-white px-4 py-3 text-lg font-bold text-ink outline-none placeholder:font-semibold placeholder:text-muted focus:border-pink-strong";
+/** Scrolled to, a field stays clear of the header, also in the little a keyboard leaves of a phone held sideways. */
+export const field = "w-full scroll-mt-15 scroll-mb-4 rounded-2xl border-2 border-petal bg-white px-4 py-3 text-lg font-bold text-ink outline-none placeholder:font-semibold placeholder:text-muted focus:border-pink-strong";
 
 export const display = "text-balance text-[clamp(2.5rem,12.4vw,3.2rem)] font-black leading-[0.98] tracking-[-0.035em] sm:text-6xl lg:text-[4.6rem]";
 export const title = "text-balance text-[clamp(2rem,10.4vw,2.6rem)] font-black leading-[1.0] tracking-[-0.03em] sm:text-5xl lg:text-6xl";
@@ -28,7 +28,8 @@ export const scene = "relative px-5 sm:px-8 lg:px-[6vw]";
 /** The scroll between two scenes, when the camera flies and the words are out of the way. */
 export const flight = "mb-[45svh]";
 // Starts a little higher on a short screen, which leaves more of it to the island.
-const column = "flex flex-col pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[clamp(3.75rem,21svh-5rem,4.75rem)]";
+// Between two scenes it's faded, but not while someone is in it with the keyboard, unless to type.
+const column = "flex flex-col pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[clamp(3.75rem,21svh-5rem,4.75rem)] has-[:focus-visible:not(:read-write)]:opacity-100!";
 export const panel = `${column} min-h-svh`;
 /** The last one leaves room for the footer, so the page ends on one whole picture. */
 export const lastPanel = `${column} min-h-[calc(100svh-6rem)] sm:min-h-[calc(100svh-4.25rem)]`;
