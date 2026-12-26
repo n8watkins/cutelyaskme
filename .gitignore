@@ -52,3 +52,7 @@ next-env.d.ts
 .claude/*
 !.claude/commands/
 .playwright-e2e.db*
+
+# pictures waiting for npm run art:import
+/art/inbox/*
+!/art/inbox/.gitkeep

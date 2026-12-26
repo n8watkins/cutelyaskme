@@ -30,6 +30,9 @@
     "test:e2e:install": "playwright install chromium webkit",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.worker.json",
     "size": "node scripts/check-bundle-size.mjs",
+    "art:prompts": "node scripts/art.mjs prompts",
+    "art:import": "node scripts/art.mjs import",
+    "art:status": "node scripts/art.mjs status",
     "release:check": "release-kit check && npm run lint && npm run typecheck && npm test && npm run build",
     "prepare": "git config core.hooksPath .githooks || true"
   },
@@ -70,6 +73,7 @@
     "eslint": "^9",
     "eslint-config-next": "^16.4.3",
     "release-kit": "github:n8watkins/release-kit#v3.0.1",
+    "sharp": "0.35.5",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^4.1.8",
