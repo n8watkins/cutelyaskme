@@ -4,12 +4,18 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 // The ask, from both sides. The pages of whoever asks need an account, which CI
 // doesn't have, so their half is played in the demo: it's made of the same screens.
 
+/**
+ * What Safari says about any <select>, even an empty one: it styles the inside of its
+ * own menu and then refuses that. About a style of ours, Chromium says so too.
+ */
+const ABOUT_ITS_OWN_MENU = /^Refused to apply a stylesheet because its hash, its nonce, or 'unsafe-inline'/;
+
 /** Everything the page complains about, a blocked style or script included. */
 function complaints(page: Page): string[] {
   const found: string[] = [];
   page.on("pageerror", (error) => found.push(error.message));
   page.on("console", (message) => {
-    if (message.type() === "error") found.push(message.text());
+    if (message.type() === "error" && !ABOUT_ITS_OWN_MENU.test(message.text())) found.push(message.text());
   });
   return found;
 }
