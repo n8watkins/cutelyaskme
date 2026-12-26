@@ -34,7 +34,7 @@ export default async function SettingsPage() {
   }));
 
   return (
-    <main className="mx-auto max-w-lg px-4 py-10">
+    <main className="mx-auto w-full max-w-lg px-4 py-10">
       <div className="mb-2">
         <Link href="/dashboard" className="text-xs font-black text-[#c0a0b0] hover:text-[#8a6a78]">
           ← Your dates

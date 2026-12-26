@@ -244,7 +244,7 @@ export default async function DashboardPage() {
   // F5 order: act on what's next (review prompt, next date, invites) →
   // browse history (map + stats, past dates, your places).
   return (
-    <main className="mx-auto max-w-lg px-4 py-10">
+    <main className="mx-auto w-full max-w-lg px-4 py-10">
       {reviewPlan && (
         <DateReviewModal
           planId={reviewPlan.id}
@@ -253,7 +253,7 @@ export default async function DashboardPage() {
         />
       )}
 
-      <div className="mb-8 flex items-center justify-between gap-3">
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
         <h1 className="whitespace-nowrap text-2xl font-black text-[#3a2530] sm:text-3xl">
           Your dates 💌
         </h1>
@@ -387,9 +387,9 @@ export default async function DashboardPage() {
               return (
                 <div
                   key={invite.id}
-                  className="flex items-center justify-between gap-3 rounded-[20px] border-2 border-[#ffd6e8] bg-white p-4"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border-2 border-[#ffd6e8] bg-white p-4"
                 >
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1 basis-24">
                     <p className="font-black text-[#3a2530]">{invite.recipientName}</p>
                     <p className="truncate text-xs text-[#c0a0b0]">{invite.recipientEmail}</p>
                     {invite.location && (
