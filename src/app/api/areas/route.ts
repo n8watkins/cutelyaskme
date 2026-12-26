@@ -1,6 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
 import { areasAt, openInviteId, searchAreas } from "@/lib/area-search";
+import { errorSummary, logError } from "@/lib/log";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 // "Roughly where are you coming from?" Someone answering an ask has no account,
@@ -13,6 +14,7 @@ const LIMIT = 120;
 const WINDOW_MS = 60 * 60 * 1000;
 
 const refuse = (status: number, message: string) => NextResponse.json({ message }, { status });
+const couldNotLook = () => refuse(503, "We couldn't look that up just now. Try again in a minute.");
 
 export async function POST(request: NextRequest) {
   const text = await request.text();
@@ -27,7 +29,15 @@ export async function POST(request: NextRequest) {
   const { q, lat, lng, token } = body ?? {};
 
   const { userId } = await auth();
-  const caller = userId ?? (typeof token === "string" ? await openInviteId(token) : null);
+  let caller = userId;
+  if (!caller && typeof token === "string") {
+    try {
+      caller = await openInviteId(token);
+    } catch (error) {
+      logError({ event: "area_search_failed", reason: "database_error", route: "/api/areas", error: errorSummary(error) });
+      return couldNotLook();
+    }
+  }
   if (!caller) return refuse(401, "Open the link you were sent again, or sign in.");
 
   const typed = typeof q === "string" ? q.trim() : "";
@@ -42,6 +52,6 @@ export async function POST(request: NextRequest) {
   }
 
   const areas = point && !typed ? await areasAt(point) : await searchAreas(typed);
-  if (!areas) return refuse(503, "We couldn't look that up just now. Try again in a minute.");
+  if (!areas) return couldNotLook();
   return NextResponse.json({ areas });
 }
