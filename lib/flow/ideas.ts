@@ -72,7 +72,7 @@ function worksAt(activity: Activity, start: number, sky: Sky | null): boolean {
   const end = start + activity.minutes;
   // The sun decides these, not the clock.
   if (activity.light === "sunset") return !!sky && start <= sky.sunset - 15 && end >= sky.sunset;
-  if (activity.light === "sunrise") return !!sky && start <= sky.sunrise + 15 && end >= sky.sunrise;
+  if (activity.light === "sunrise") return !!sky && start <= sky.sunrise - 10 && end >= sky.sunrise + 10;
   // Half an hour either side of a part of the day is still that part of the day.
   const parts = [partAt(start), partAt(start + 30), partAt(start - 30)];
   if (!parts.some((part) => activity.parts.includes(part))) return false;

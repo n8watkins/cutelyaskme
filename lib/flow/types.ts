@@ -42,10 +42,13 @@ export type Answer = {
   note: string;
 };
 
-/** What the asker adds once they have a yes. */
-export type AskerHalf = { picks: string[]; area: Area; reach: Reach };
+/** What the asker adds once they have a yes. Their times can have changed since the ask. */
+export type AskerHalf = { picks: string[]; times: TimeKey[]; area: Area; reach: Reach };
 
-export type Place = Venue;
+/** About how many minutes each of them needs to get somewhere. */
+export type Trip = { asker: number; asked: number };
+
+export type Place = Venue & { away: Trip };
 
 /** Whose idea a stop was. "us" is something small we added to round it off. */
 export type From = "both" | "asker" | "asked" | "us";
@@ -83,7 +86,7 @@ export type Plan = {
   /** The part of town it happens in, when we know its name. */
   near: string | null;
   /** Minutes to the first stop. Null when nothing has a place. */
-  trip: { asker: number; asked: number } | null;
+  trip: Trip | null;
   stops: PlanStop[];
   why: Reason[];
 };
