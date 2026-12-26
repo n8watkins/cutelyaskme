@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Demo } from "@/components/flow/Demo";
 import { FlowPage } from "@/components/flow/FlowPage";
 import { WAITLIST_URL } from "@/lib/landing";
+import { SITE_PICTURE } from "@/lib/pictures";
 
 const title = "Try it as both of you";
 const description =
@@ -11,7 +12,8 @@ const description =
 export const metadata: Metadata = {
   title: `${title} - Cutely Ask Me`,
   description,
-  openGraph: { title, description },
+  openGraph: { title, description, images: [SITE_PICTURE] },
+  twitter: { card: "summary_large_image", title, description, images: [SITE_PICTURE] },
 };
 
 export const viewport: Viewport = { themeColor: "#2b1526" };

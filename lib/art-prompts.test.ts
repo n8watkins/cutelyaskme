@@ -5,7 +5,7 @@ import outfits from "../art/outfits.json";
 import { ACTIVITIES } from "./activities";
 import { DRESSED, dressUp, fileFor, promptFor, promptsPage, readName, sheetFor, SHELVES } from "./art-prompts";
 import { LOOKS } from "./looks";
-import { sharePicture } from "./pictures";
+import { sharePicture, SITE_PICTURE } from "./pictures";
 import drawn from "./pictures.json";
 
 const IDS = SHELVES.flatMap((shelf) => shelf.pictures.map((picture) => picture.id));
@@ -89,8 +89,8 @@ describe("the app's list of pictures", () => {
     for (const id of drawn.activities) expect(IDS).toContain(id);
   });
 
-  it("has a picture for a texted link in every look", async () => {
-    const pictures = LOOKS.flatMap(({ id }) => [sharePicture(id, "ask"), sharePicture(id, "date")]);
+  it("has a picture for a texted link in every look, and for the site", async () => {
+    const pictures = [SITE_PICTURE.url, ...LOOKS.flatMap(({ id }) => [sharePicture(id, "ask"), sharePicture(id, "date")])];
     expect(readdirSync("public/art/share").map((file) => `/art/share/${file}`).sort()).toEqual(pictures.sort());
     for (const picture of pictures) {
       const { format, width, height } = await sharp(`public${picture}`).metadata();

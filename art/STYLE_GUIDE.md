@@ -46,9 +46,9 @@ The folders are `matcha`, `arcade`, `beach`, `christmas`, `newyear`, `valentines
 idea without a picture for the look keeps its everyday one, so you can add them one by one. The two envelopes on the
 card, `ask`, matter most: everyone sees those first.
 
-A texted link shows the card in its look too. Those pictures are in `public/art/share`. After a new `ask` or `yes`, run
-`npm run art:share` to make them again. The first time, run `npm run test:e2e:install` before it: that gets the browser
-which draws them.
+A texted link shows the card in its look too, and a link to the site shows its name with three stickers. Those pictures
+are in `public/art/share`. After a new `ask` or `yes`, run `npm run art:share` to make them again. The first time, run
+`npm run test:e2e:install` before it: that gets the browser which draws them.
 
 ## A whole new look
 

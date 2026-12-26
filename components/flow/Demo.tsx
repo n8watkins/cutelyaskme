@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { DEMO_ZONE, demoPlans, demoStory } from "@/lib/flow/demo";
+import { startOfDemo } from "@/lib/flow/demo-start";
 import { nowIn } from "@/lib/flow/times";
 import type { Answer, Ask, Plan } from "@/lib/flow/types";
 import { dateView, type DateMode, type Made } from "@/lib/flow/views";
@@ -93,7 +94,12 @@ export function Demo(props: DemoProps) {
 
 function Play({ intro, next }: DemoProps) {
   const [guess] = useState(() => nowIn(DEMO_ZONE));
-  const [story] = useState(() => demoStory(guess.today));
+  /** The card from the home page, if they wrote one there. */
+  const [kept] = useState(startOfDemo);
+  const [story] = useState(() => {
+    const made = demoStory(guess.today);
+    return { ...made, ask: { ...made.ask, ...kept } };
+  });
   const [start] = useState<Game>({
     world: {
       ask: { ...story.ask, times: [] },
@@ -108,8 +114,9 @@ function Play({ intro, next }: DemoProps) {
     side: "yours",
     run: 0,
   });
-  // Someone who looks at another page of ours can go on where they were, until tomorrow.
-  const key = `demo:${guess.today}`;
+  // Someone who looks at another page of ours can go on where they were, until tomorrow
+  // or until they write another card.
+  const key = `demo:${guess.today}:${JSON.stringify(kept)}`;
   const [{ world, side, run }, setGame] = useDraft(key, start, asGame);
   const { ask, answer, date } = world;
   const update = (part: Partial<World>) => setGame((now) => ({ ...now, world: { ...now.world, ...part } }));
@@ -144,7 +151,7 @@ function Play({ intro, next }: DemoProps) {
     <NewAsk
       guess={guess}
       timeZone={DEMO_ZONE}
-      start={{ ...ask, look: null }}
+      start={{ ...ask, look: kept?.look ?? null }}
       draftKey={`${key}:${run}:ask`}
       sendLabel="Get my link"
       sendNote="In the app you sign in here, so the answer finds you."

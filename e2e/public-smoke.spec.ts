@@ -18,16 +18,16 @@ test.describe("public experience", () => {
 
     await page.goto("/");
 
-    await expect(page).toHaveTitle("Cutely Ask Me: ask them cutely, plan it for real");
-    await expect(
-      page.getByRole("heading", { level: 1, name: "Ask them cutely. Plan it for real." }),
-    ).toBeVisible();
-    await expect(page.getByText("Send a cute invite with a No button that runs away.")).toBeVisible();
-    for (const step of ["You ask", "They pick", "You plan"]) {
-      await expect(page.getByRole("heading", { level: 3, name: step, exact: true })).toBeVisible();
+    await expect(page).toHaveTitle("Cutely Ask Me: ask cutely, meet in the middle");
+    for (const tag of ['meta[property="og:image"]', 'meta[name="twitter:image"]']) {
+      await expect(page.locator(tag)).toHaveAttribute("content", /\/art\/share\/site\.png$/);
     }
-    await expect(page.getByRole("heading", { level: 2, name: "Keep the memory" })).toBeVisible();
-    await expect(page.getByRole("heading", { level: 3, name: "This is the handoff" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Ask cutely. Meet in the middle." })).toBeVisible();
+    // The card to play with shows before anyone has to scroll.
+    await expect(page.getByLabel(/^To/)).toBeInViewport();
+    for (const part of ["Sam gets a link", "Sam taps what sounds fun", "You get a date in the middle"]) {
+      await expect(page.getByRole("heading", { level: 2, name: part })).toBeVisible();
+    }
 
     const waitlist = page.getByRole("link", { name: "Join the waitlist" });
     await expect(waitlist).toHaveCount(2);
@@ -37,12 +37,11 @@ test.describe("public experience", () => {
         "https://n8builds.dev/upcoming?interest=cutelyaskme#cutelyaskme",
       );
     }
-    const demo = page.getByRole("link", { name: "Try the demo ask Demo" });
+    const demo = page.getByRole("link", { name: "Try the demo" });
     await expect(demo).toHaveCount(2);
-    for (const link of await demo.all()) {
-      await expect(link).toHaveAttribute("href", "/invite/Your-Name");
-    }
+    for (const link of await demo.all()) await expect(link).toHaveAttribute("href", "/demo");
     await expect(page.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", "/dashboard");
+    await expect(page.getByText("We only email you about launch.")).toBeVisible();
 
     const footer = page.getByRole("contentinfo");
     await expect(footer).toContainText("A small project by n8builds.dev");
@@ -54,7 +53,6 @@ test.describe("public experience", () => {
       "href",
       "https://portfolio.n8builds.dev",
     );
-    await expect(footer).toContainText("We only email you about launch.");
 
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
@@ -62,36 +60,78 @@ test.describe("public experience", () => {
     expect(errors).toEqual([]);
   });
 
-  test("landing hero runs the real ask, then points on to the demo", async ({ page }) => {
+  test("landing page passes one ask along, then hands it to the demo", async ({ page }) => {
     await page.goto("/");
+    const look = page.getByRole("radio", { name: "Beach" });
+    await look.check({ force: true });
+    await expect(page.locator("[data-look]").first()).toHaveAttribute("data-look", "beach");
+    await page.getByLabel(/^To/).fill("Robin");
+    await page.getByLabel(/^From/).fill("Kai");
+    await expect(page.getByRole("heading", { name: "Robin gets a link" })).toBeVisible();
 
-    const hero = page.getByRole("figure", { name: "A preview of the ask" });
-    await expect(hero.getByText("Will you go on a date with me?")).toBeVisible();
-    // Keyboard attempts dodge once each and the button answers back.
-    await hero.getByRole("button", { name: "No", exact: true }).press("Enter");
-    await expect(hero.getByText(/^".+"$/)).toBeVisible();
-
-    // With motion on, every dodge keeps the whole No button inside the phone.
+    // With motion on, No stays inside its box and off Yes, however often they try.
     await page.emulateMedia({ reducedMotion: "no-preference" });
-    const frame = hero.locator("[data-phone-screen]");
-    const decline = hero.getByRole("button", { name: "No", exact: true });
+    const reply = page.getByRole("group", { name: "What they see" });
+    const yes = reply.getByRole("button", { name: "Yes!" });
+    const no = reply.getByRole("button").filter({ hasNotText: "Yes!" });
     for (let attempt = 0; attempt < 6; attempt += 1) {
-      if (attempt > 0) await decline.press("Enter");
-      await page.waitForTimeout(700);
-      const [screen, button] = await Promise.all([frame.boundingBox(), decline.boundingBox()]);
-      expect(screen).not.toBeNull();
-      expect(button).not.toBeNull();
-      expect(button!.x).toBeGreaterThanOrEqual(screen!.x);
-      expect(button!.y).toBeGreaterThanOrEqual(screen!.y);
-      expect(button!.x + button!.width).toBeLessThanOrEqual(screen!.x + screen!.width);
-      expect(button!.y + button!.height).toBeLessThanOrEqual(screen!.y + screen!.height);
+      await no.press("Enter");
+      await page.waitForTimeout(400);
+      const [box, yesBox, noBox] = await Promise.all([reply.boundingBox(), yes.boundingBox(), no.boundingBox()]);
+      expect(noBox!.x).toBeGreaterThanOrEqual(box!.x - 1);
+      expect(noBox!.x + noBox!.width).toBeLessThanOrEqual(box!.x + box!.width + 1);
+      expect(noBox!.y + noBox!.height).toBeLessThanOrEqual(box!.y + box!.height + 1);
+      const apart =
+        noBox!.x + noBox!.width <= yesBox!.x ||
+        yesBox!.x + yesBox!.width <= noBox!.x ||
+        noBox!.y + noBox!.height <= yesBox!.y ||
+        yesBox!.y + yesBox!.height <= noBox!.y;
+      expect(apart).toBe(true);
     }
+    await yes.click();
+    await expect(reply.getByRole("status")).toHaveText("Robin said yes!");
 
-    await hero.getByRole("button", { name: "Yes!" }).click();
-    await expect(hero.getByRole("status")).toContainText("Yay!");
-    await hero.getByRole("link", { name: "Keep going in the demo" }).click();
-    await expect(page).toHaveURL(/\/invite\/Your-Name$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Your Name..." })).toBeVisible();
+    // What they peel off is what the date is made of, food first.
+    for (const idea of ["Karaoke", "Ramen"]) await page.getByRole("button", { name: idea, exact: true }).click();
+    await expect(page.getByText("2 of 5")).toBeVisible();
+    await expect(page.getByRole("list").filter({ hasText: "6:30 PM" }).getByRole("listitem")).toHaveText([
+      /6:30 PM\s*Ramen/,
+      /7:40 PM\s*Karaoke/,
+    ]);
+
+    await page.getByRole("link", { name: "Try the demo" }).last().click();
+    await expect(page).toHaveURL(/\/demo$/);
+    const phone = page.getByRole("region", { name: "Your phone" });
+    await expect(phone.getByLabel(/^To/)).toHaveValue("Robin");
+    await expect(phone.getByLabel(/^From/)).toHaveValue("Kai");
+    await expect(phone.getByRole("radio", { name: "Beach" })).toBeChecked();
+  });
+
+  test("the demo goes on with the same card, and starts over with a new one", async ({ page, isMobile }) => {
+    test.skip(isMobile, "Only a computer has room for the link back to the home page.");
+    const phone = page.getByRole("region", { name: "Your phone" });
+    const play = async (to: string) => {
+      await page.getByLabel(/^To/).fill(to);
+      await page.getByRole("link", { name: "Try the demo" }).last().click();
+      await expect(page).toHaveURL(/\/demo$/);
+    };
+    const goHome = async () => {
+      await page.getByRole("link", { name: "Cutely Ask Me" }).first().click();
+      await expect(page).toHaveURL(/\/$/);
+    };
+
+    await page.goto("/");
+    await play("Robin");
+    await phone.getByRole("button", { name: "Next, when you're free" }).click();
+    await expect(phone.getByRole("heading", { name: "When are you free?" })).toBeVisible();
+
+    await goHome();
+    await play("Robin");
+    await expect(phone.getByRole("heading", { name: "When are you free?" })).toBeVisible();
+
+    await goHome();
+    await play("Kim");
+    await expect(phone.getByLabel(/^To/)).toHaveValue("Kim");
   });
 
   test("unknown paths answer 404 with the app's not-found page", async ({ page }) => {

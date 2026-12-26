@@ -21,6 +21,14 @@ export function sharePicture(look: LookId, kind: "ask" | "date"): string {
   return `/art/share/${look}-${kind}.png`;
 }
 
+/** What a chat shows under a link to the home page or the demo. */
+export const SITE_PICTURE = {
+  url: "/art/share/site.png",
+  width: 1200,
+  height: 630,
+  alt: "Will you go on a date with me?",
+};
+
 /** Whether an idea has its drawing, to show those first. */
 export function isDrawn(id: string): boolean {
   return activities.has(id);
