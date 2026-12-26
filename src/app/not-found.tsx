@@ -18,8 +18,8 @@ export default function NotFound() {
           <Link href="/" className={primaryAction}>
             Go home
           </Link>
-          <Link href="/send" className={secondaryAction}>
-            Plan a date
+          <Link href="/ask" className={secondaryAction}>
+            Ask someone out
           </Link>
         </>
       }
