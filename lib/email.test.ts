@@ -6,8 +6,13 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/email-delivery", () => ({ deliverEmail: mocks.send }));
 
-const { sendInviteEmail, sendPlanNotificationEmail, sendSpotReadyEmail } =
-  await import("./email");
+const {
+  sendAskAnsweredEmail,
+  sendAskDeclinedEmail,
+  sendInviteEmail,
+  sendPlanNotificationEmail,
+  sendSpotReadyEmail,
+} = await import("./email");
 
 describe("email HTML rendering", () => {
   beforeEach(() => {
@@ -98,5 +103,50 @@ describe("email HTML rendering", () => {
     const message = mocks.send.mock.calls[0][1] as { html: string };
     expect(message.html).toContain("api/invites/redeem?token=invite-token");
     expect(message.html).not.toContain("login?returnTo=");
+  });
+
+  it("tells the asker about a yes and takes them to the ask", async () => {
+    await sendAskAnsweredEmail({
+      askerEmail: "alex@example.com",
+      askedName: "Sam <b>",
+      askId: "ask-1",
+      deliveryKey: "job-1",
+    });
+
+    expect(mocks.send).toHaveBeenCalledWith(
+      "ask-answered",
+      expect.objectContaining({
+        to: "alex@example.com",
+        subject: "Sam <b> said yes",
+        deliveryKey: "job-1",
+      }),
+    );
+    const { html } = mocks.send.mock.calls[0][1] as { html: string };
+    expect(html).toContain('href="http://localhost:3000/login?returnTo=%2Fask%2Fask-1"');
+    expect(html).toContain("Sam &lt;b&gt; said yes");
+    expect(html).not.toContain("!");
+  });
+
+  it("passes on a no kindly, with their note and nothing to click", async () => {
+    await sendAskDeclinedEmail({
+      askerEmail: "alex@example.com",
+      askedName: "Sam",
+      note: "Not right now.\nBut <thank you>",
+      deliveryKey: "job-2",
+    });
+
+    const message = mocks.send.mock.calls[0][1] as { subject: string; html: string };
+    expect(message.subject).toBe("Sam can't make this one");
+    expect(message.html).toContain("Not right now.<br>But &lt;thank you&gt;");
+    expect(message.html).not.toContain("<a ");
+    expect(message.html).not.toContain("!");
+  });
+
+  it("leaves the note out when there is none", async () => {
+    await sendAskDeclinedEmail({ askerEmail: "alex@example.com", askedName: "Sam", note: "" });
+
+    const { html } = mocks.send.mock.calls[0][1] as { html: string };
+    expect(html).not.toContain("note");
+    expect(html).toContain("takes courage");
   });
 });

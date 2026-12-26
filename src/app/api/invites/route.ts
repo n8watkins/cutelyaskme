@@ -74,7 +74,7 @@ export async function POST(request: NextRequest) {
     reason: "new",
     delaySeconds: NOTIFICATION_QUEUE_INITIAL_DELAY_SECONDS,
   });
-  await deliverInviteNotificationJobs(id).catch(() => null);
+  await deliverInviteNotificationJobs(id, "invite_created").catch(() => null);
 
   return NextResponse.json({ token });
 }

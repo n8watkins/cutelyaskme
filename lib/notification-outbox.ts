@@ -2,12 +2,10 @@ import { randomUUID } from "node:crypto";
 import type { Client, InStatement, ResultSet, Transaction } from "@libsql/client";
 
 export type NotificationChannel = "email" | "push";
-export type NotificationKind =
-  | "invite_created"
-  | "sender_plan_completed"
-  | "plan_ready"
-  | "date_canceled";
-export type PlanNotificationKind = Exclude<NotificationKind, "invite_created">;
+/** These hang on an invite, because there is no plan yet. */
+export type InviteNotificationKind = "invite_created" | "ask_answered" | "ask_declined";
+export type PlanNotificationKind = "sender_plan_completed" | "plan_ready" | "date_canceled";
+export type NotificationKind = InviteNotificationKind | PlanNotificationKind;
 export const MAX_NOTIFICATION_ATTEMPTS = 5;
 
 type SqlExecutor = Pick<Client | Transaction, "execute">;
@@ -75,11 +73,11 @@ export async function enqueuePlanNotifications(
   });
 }
 
-/** Queue an invite-scoped email once as part of the invite transaction. */
+/** Queue an invite-scoped email once, in the transaction that gives the reason for it. */
 export async function enqueueInviteNotification(
   executor: SqlExecutor,
   inviteId: string,
-  kind: "invite_created",
+  kind: InviteNotificationKind,
 ): Promise<void> {
   if (!inviteId) throw new Error("inviteId is required");
   await execute(executor, {
@@ -197,7 +195,7 @@ export async function claimPlanNotificationJobs(
 export async function claimInviteNotificationJobs(
   client: Client,
   inviteId: string,
-  kind: "invite_created",
+  kind: InviteNotificationKind,
 ): Promise<ClaimedNotificationJob[]> {
   await exhaustAbandonedJobsAtLimit(client);
   const result = await client.execute({

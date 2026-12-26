@@ -10,6 +10,15 @@ describe("validatedLoginReturnPath", () => {
     expect(validatedLoginReturnPath("/settings")).toBe("/settings");
   });
 
+  it("accepts the page to write an ask and the page of one ask", () => {
+    expect(validatedLoginReturnPath("/ask")).toBe("/ask");
+    expect(validatedLoginReturnPath("/ask/ask_123-abc")).toBe("/ask/ask_123-abc");
+    expect(validatedLoginReturnPath("/ask/")).toBeUndefined();
+    expect(validatedLoginReturnPath("/ask/one/two")).toBeUndefined();
+    expect(validatedLoginReturnPath("/ask/one?token=two")).toBeUndefined();
+    expect(validatedLoginReturnPath("/asking")).toBeUndefined();
+  });
+
   it("rejects other sites, query strings and non-strings", () => {
     expect(validatedLoginReturnPath("https://attacker.test/plan/1")).toBeUndefined();
     expect(validatedLoginReturnPath("//attacker.test/plan/1")).toBeUndefined();
