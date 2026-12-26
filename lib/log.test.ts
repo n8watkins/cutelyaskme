@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { databaseErrorSummary } from "./log";
+import { databaseErrorSummary, pathOf } from "./log";
+
+describe("pathOf", () => {
+  it("leaves out what could open something", () => {
+    expect(pathOf("https://example.com/plan/abc?code=secret")).toBe("/plan/abc");
+    expect(pathOf("/invite/0b2f6b0e-5d5b?from=text")).toBe("/invite/[token]");
+    expect(pathOf("/invite/0b2f6b0e-5d5b/opengraph-image")).toBe("/invite/[token]/opengraph-image");
+  });
+});
 
 describe("databaseErrorSummary", () => {
   it("gives the reason behind a failed query, and none of its values", () => {

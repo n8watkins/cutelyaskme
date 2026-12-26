@@ -112,7 +112,8 @@ In the Cloudflare dashboard, open Workers & Pages, then the `cutelyaskme` Worker
 To stream them live, run `npx wrangler tail cutelyaskme --format pretty`.
 `--search` matches log messages only, not request URLs, so use `--status error` or no filter to see requests.
 Failures log one JSON line with `event`, `reason` and `route`: `notification_delivery_failed` per failed job (kind, channel, attempt, and `retry` or `exhausted`), `clerk_lookup_failed` with Clerk's HTTP status, `notification_queue_drain_failed` with the batch's attempt and retry delay, `notification_reconciliation_failed` for the daily cron, `rate_limit_failed` when the database can't be asked whether a visitor is within the hourly limit (the request is then refused), and `unhandled_exception` with the route for errors thrown in pages, route handlers or the proxy (`src/instrumentation.ts`).
-They never carry secrets, tokens, cookies, emails or other personal data; error messages are masked.
+They never carry secrets, tokens, cookies, emails or other personal data; error messages are masked, and an invite's link is logged as `/invite/[token]`.
+Cloudflare's own line for each request does have the full address, invite links included.
 
 ### Tests and CI
 
