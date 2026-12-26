@@ -17,6 +17,24 @@ export function Desk({ look, className = "", children }: { look: LookId; classNa
   );
 }
 
+/**
+ * For the heading of a screen. A new screen starts at the top and hands its question
+ * to a screen reader. Not the very first one: nobody went anywhere yet.
+ */
+export function useArrival() {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    // The page, or in the demo the phone it's on.
+    const scroller = heading.current?.closest<HTMLElement>("[data-scroller]") ?? document.documentElement;
+    if (scroller.dataset.moved) {
+      scroller.scrollTo(0, 0);
+      heading.current?.focus({ preventScroll: true });
+    }
+    scroller.dataset.moved = "true";
+  }, []);
+  return heading;
+}
+
 type ScreenProps = {
   title: ReactNode;
   lead?: ReactNode;
@@ -27,23 +45,9 @@ type ScreenProps = {
   children?: ReactNode;
 };
 
-/**
- * One question, one screen, one main button. Give it a `key` per step: a new
- * screen starts at the top and hands its question to a screen reader.
- */
+/** One question, one screen, one main button. Give it a `key` per step, or it won't count as a new one. */
 export function Screen({ title, lead, step, onBack, foot, children }: ScreenProps) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
-    // The page, or in the demo the phone it's on.
-    const scroller = heading.current?.closest<HTMLElement>("[data-scroller]") ?? document.documentElement;
-    // Not on the first screen: nobody went anywhere yet.
-    if (scroller.dataset.moved) {
-      scroller.scrollTo(0, 0);
-      heading.current?.focus({ preventScroll: true });
-    }
-    scroller.dataset.moved = "true";
-  }, []);
-
+  const heading = useArrival();
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-[460px] flex-1 flex-col px-5">
       <header className="flex h-16 shrink-0 items-center gap-3">

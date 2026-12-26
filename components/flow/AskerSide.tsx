@@ -299,7 +299,7 @@ function Planning({
 
   const change = (part: Partial<Draft>) => {
     setTrouble(null);
-    setHalf({ ...half, ...part });
+    setHalf((latest) => ({ ...latest, ...part }));
   };
   // Their own times count again only when none of the ones on the card worked.
   const times = shared.length > 0 ? shared : half.times.filter((time) => theirs.includes(time));

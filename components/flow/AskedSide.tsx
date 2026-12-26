@@ -8,6 +8,7 @@ import { MAX_PICKS, NEEDS, REACHES, type Answer, type Need, type Reach, type Tim
 import { isOver, type AskedView } from "@/lib/flow/views";
 import { clock, NEED_NAMES } from "@/lib/flow/words";
 import type { LatLng } from "@/lib/geo";
+import type { LookId } from "@/lib/looks";
 import { AreaPicker, ReachPicker, type AreaSearch } from "./AreaPicker";
 import { AskCard } from "./AskCard";
 import { DateSet } from "./DateSet";
@@ -18,7 +19,7 @@ import { StickerPile } from "./StickerPile";
 import { OfferedTimes } from "./OfferedTimes";
 import { TimeGrid } from "./TimeGrid";
 import { TrayBar } from "./Tray";
-import { Desk, MainButton, MainLink, Pick, QuietButton, Screen, Trouble } from "./ui";
+import { Desk, MainButton, MainLink, Pick, QuietButton, Screen, Trouble, useArrival } from "./ui";
 import { YesNo } from "./YesNo";
 
 export type AskedApi = {
@@ -95,7 +96,7 @@ export function AskedSide({
 
   const change = (part: Partial<Draft>) => {
     setTrouble(null);
-    setDraft({ ...draft, ...part });
+    setDraft((latest) => ({ ...latest, ...part }));
   };
   const offered = sortTimes(ask.times.filter((time) => isAhead(time, now.today, now.minute)));
   const times = draft.times.filter((time) => isAhead(time, now.today, now.minute));
@@ -187,14 +188,7 @@ export function AskedSide({
     case "card":
       return (
         <Desk look={look}>
-          <div className="mx-auto flex w-full max-w-[460px] flex-1 flex-col justify-center px-5 pb-4 pt-6">
-            <h1 className="sr-only">
-              {ask.to}, {from} is asking you out
-            </h1>
-            <AskCard look={look} to={ask.to} from={from} />
-            <YesNo onYes={() => go("picks")} />
-            <QuietButton onClick={() => go("sorry")}>I really can&apos;t make it</QuietButton>
-          </div>
+          <Question look={look} to={ask.to} from={from} onYes={() => go("picks")} onNo={() => go("sorry")} />
         </Desk>
       );
 
@@ -432,6 +426,33 @@ function Note({
         rows={3}
         className="field paper w-full resize-none rounded-lg px-4 py-3 text-lg font-bold leading-snug"
       />
+    </div>
+  );
+}
+
+/** The card, a Yes, a No that won't be caught, and under it a real way to say no. */
+function Question({
+  look,
+  to,
+  from,
+  onYes,
+  onNo,
+}: {
+  look: LookId;
+  to: string;
+  from: string;
+  onYes: () => void;
+  onNo: () => void;
+}) {
+  const heading = useArrival();
+  return (
+    <div className="mx-auto flex w-full max-w-[460px] flex-1 flex-col justify-center px-5 pb-4 pt-6">
+      <h1 ref={heading} tabIndex={-1} className="sr-only">
+        {to}, {from} is asking you out
+      </h1>
+      <AskCard look={look} to={to} from={from} />
+      <YesNo onYes={onYes} />
+      <QuietButton onClick={onNo}>I really can&apos;t make it</QuietButton>
     </div>
   );
 }

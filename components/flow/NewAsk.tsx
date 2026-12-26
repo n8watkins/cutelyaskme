@@ -49,7 +49,7 @@ export function NewAsk({
 
   const change = (part: Partial<AskDraft>) => {
     setTrouble(null);
-    setDraft({ ...draft, ...part });
+    setDraft((latest) => ({ ...latest, ...part }));
   };
   const look = lookOf(draft, now.today);
   const to = formatName(draft.to);

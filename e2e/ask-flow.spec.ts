@@ -17,6 +17,8 @@ function complaints(page: Page): string[] {
   page.on("console", (message) => {
     if (message.type() === "error" && !ABOUT_ITS_OWN_MENU.test(message.text())) found.push(message.text());
   });
+  // The confetti has to stay out of one, see Party.tsx.
+  page.on("worker", (worker) => found.push(`started a worker: ${worker.url()}`));
   return found;
 }
 
@@ -125,6 +127,27 @@ test.describe("writing an ask", () => {
   });
 });
 
+test.describe("on a slow connection", () => {
+  test("keeps the names someone wrote before the page was live", async ({ page }) => {
+    let arrive = () => {};
+    const scripts = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route("**/_next/static/chunks/**/*.js", async (route) => {
+      await scripts;
+      await route.continue();
+    });
+    await page.goto("/ask", { waitUntil: "commit" });
+    await page.getByLabel(/^To/).pressSequentially("Sam");
+    await page.getByLabel(/^From/).pressSequentially("Alex");
+    arrive();
+    await page.waitForLoadState("load");
+    await expect(async () => {
+      await next(page);
+      await expect(page.getByRole("heading", { name: "When are you free?" })).toBeVisible({ timeout: 500 });
+    }).toPass();
+    await expect(page.getByText("Sam picks from these")).toBeVisible();
+  });
+});
+
 test.describe("answering an ask", () => {
   // The times on the card are Los Angeles times, wherever this runs.
   test.use({ timezoneId: "America/Los_Angeles" });
@@ -202,6 +225,21 @@ test.describe("answering an ask", () => {
     await page.reload();
     await expect(page.getByRole("heading", { name: "Sent to Alex" })).toBeVisible();
     expect(errors).toEqual([]);
+  });
+
+  test("starts the next screen at the top", async ({ page }) => {
+    // Low enough that Yes is below the fold, so they have scrolled when they tap it.
+    await page.setViewportSize({ width: 360, height: 480 });
+    const ask = await anAsk();
+    await page.goto(ask.path);
+    const atTheTop = () => expect.poll(() => page.evaluate(() => Math.round(window.scrollY))).toBe(0);
+    await page.getByRole("button", { name: "Yes!" }).click();
+    await expect(page.getByRole("heading", { name: "What sounds fun?" })).toBeFocused();
+    await atTheTop();
+    await page.evaluate(() => window.scrollTo(0, 400));
+    // Going back, the browser puts them where they were.
+    await page.getByRole("button", { name: "Back" }).click();
+    await expect(page.getByRole("button", { name: "Yes!" })).toBeInViewport();
   });
 
   test("can be a kind no", async ({ page }) => {
