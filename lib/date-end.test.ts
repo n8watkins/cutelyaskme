@@ -139,14 +139,14 @@ describe("dateEndMinutes", () => {
   });
 
   it("unwraps timeline times past midnight", () => {
-    // 10:30 PM start: Movie (120) lands at 10:30 PM, entree at 12:30 AM.
+    // 10:30 PM start: Movie (135) lands at 10:30 PM, entree at 12:45 AM.
     const end = dateEndMinutes({
       selectedTime: "22:30",
       selectedEntree: ENTREE,
       selectedActivities: ["Movie"],
       itinerary: savedItinerary(["Movie"], ENTREE, "22:30"),
     });
-    expect(end).toBe(24 * 60 + 30 + 75); // 12:30 AM + 75m, on the next day
+    expect(end).toBe(24 * 60 + 45 + 75); // 12:45 AM + 75m, on the next day
   });
 
   it("ignores an unparseable timeline time and projects instead", () => {
@@ -184,7 +184,7 @@ describe("dateEnd / dateEndFromPlan / isDateOver", () => {
       selectedActivities: ["Movie"],
       itinerary: null,
     });
-    expect(end?.toISOString()).toBe("2026-06-06T00:30:00.000Z");
+    expect(end?.toISOString()).toBe("2026-06-06T00:45:00.000Z");
   });
 
   it("returns null when no date is selected (plan is never 'over')", () => {

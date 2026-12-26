@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { haversineMiles, formatMiles } from "./geo";
+import { haversineMiles, formatMiles, roughly } from "./geo";
 
 describe("haversineMiles", () => {
   it("is zero for identical points", () => {
@@ -22,6 +22,14 @@ describe("haversineMiles", () => {
     const a = { lat: 37.77, lng: -122.42 };
     const b = { lat: 37.8, lng: -122.27 };
     expect(haversineMiles(a, b)).toBeCloseTo(haversineMiles(b, a), 10);
+  });
+});
+
+describe("roughly", () => {
+  it("keeps two decimals, which moves a spot by half a mile at most", () => {
+    const spot = { lat: 34.0849, lng: -118.2551 };
+    expect(roughly(spot)).toEqual({ lat: 34.08, lng: -118.26 });
+    expect(haversineMiles(spot, roughly(spot))).toBeLessThan(0.5);
   });
 });
 

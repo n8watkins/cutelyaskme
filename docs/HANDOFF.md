@@ -79,8 +79,8 @@ reuse, don't reinvent.
   `x-goog-api-key`. `generationConfig.thinkingConfig.thinkingBudget: 0` is
   REQUIRED — without it thinking eats the token budget and truncates output.
 - **Overpass:** always send a `User-Agent`; endpoints list with mirror
-  fallback already in `natural-places/route.ts`; NEVER cache a failed/empty
-  fetch result.
+  fallback already in `lib/place-search.ts`; NEVER cache a failed fetch result,
+  and a 200 with a `remark` about an error is one too.
 - **Venue identifiers:** business `venue.id` values are Google Place ids.
   OSM venues have ids `osm-*`; hand-dropped pins have `source: "custom"` plus id `custom-*`.
   Legacy Yelp ids can remain in stored plans, and the Places details route negatively caches their expected misses.
@@ -137,7 +137,10 @@ reuse, don't reinvent.
 |---|---|
 | `components/sender/SenderPlanningView.tsx` | The whole sender planner (~1500 lines): stops, search, timeline, sun strip, waypoints, save/notify. `StopCard`, `VenueCard`, `WaypointPicker`, `SunStrip`, `BannerItem` live here |
 | `components/sender/DateMap.tsx` | Google map: numbered stop pins, candidate pins, waypoints, search pin+radius, click-to-pick (A5), wheel-zoom modes |
-| `lib/venues.ts` | `Venue` type, activity→query maps, `NATURAL_PLACE_ACTIVITIES`, `NO_VENUE_ACTIVITIES`, durations, icons |
+| `lib/venues.ts` | `Venue` type, and by name for all 151 ideas in `lib/activities.ts`: icons, Google queries, `NATURAL_PLACE_ACTIVITIES`, `NO_VENUE_ACTIVITIES`, durations |
+| `lib/place-search.ts` | The place searches: Google Places and Overpass, `place_cache`d and inside the daily budget. `lookUp` runs all the searches a draft from `lib/flow/plan.ts` asks for (tested) |
+| `lib/area-search.ts` + `src/app/api/areas/route.ts` | Names of neighborhoods and towns, typed or by position: the built-in list first, then Nominatim. Signed in, or with the token of an open ask (tested) |
+| `lib/geocoder.ts` | The one place that asks Nominatim |
 | `lib/calendar.ts` | `buildGCalLink`, `buildItineraryText`, `icsEscape` (tested) |
 | `lib/datetime.ts` / `lib/sun.ts` / `lib/geo.ts` / `lib/hours.ts` | tested pure helpers (time parsing, sun warnings, haversine, Google Places hours/badges) |
 | `lib/itinerary.ts` | Deterministic timeline + Gemini notes/tips with validation (tested; used by plan PATCH + create) |
@@ -145,8 +148,8 @@ reuse, don't reinvent.
 | `lib/schedule.ts` | `projectedStarts` + `suggestOrder` sunset-aware reordering (tested) |
 | `src/app/api/route/route.ts` | Google Routes travel times (driving + short-leg walking), `place_cache`d |
 | `src/app/api/plans/[id]/route.ts` | PATCH: saves venues/waypoints/order/legModes, regenerates itinerary |
-| `src/app/api/places/route.ts` (+ `[id]/route.ts`) | Google Places search (+ details/hours/reviews), `place_cache`d |
-| `src/app/api/natural-places/route.ts` | Overpass natural spots (UA + mirrors + no-fail-caching) |
+| `src/app/api/places/route.ts` (+ `[id]/route.ts`) | The planner's Google Places search, through `lib/place-search.ts` (+ details/hours/reviews), `place_cache`d |
+| `src/app/api/natural-places/route.ts` | The planner's Overpass natural spots, through `lib/place-search.ts` (UA + mirrors + no-fail-caching) |
 | `src/app/api/geocode/route.ts` | Nominatim forward/reverse, cached |
 | `src/app/plan/[id]/page.tsx` | Plan page (server): four render paths (canceled / sender reflection / sender planner / recipient), itinerary timeline + tips |
 | `lib/db/schema.ts` | All tables, including normalized plan stops, migration ledger support, service budgets, and notification jobs |
