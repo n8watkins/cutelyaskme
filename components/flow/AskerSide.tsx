@@ -316,7 +316,8 @@ function Planning({
     setFinding(true);
     try {
       setMade(await api.plan({ picks: half.picks, times, area: half.area, reach: half.reach }));
-      go("plans");
+      setOpen(null);
+      if (wanted !== "plans") go("plans");
     } catch (error) {
       setTrouble(error instanceof Error ? error.message : "That didn't work. Try again in a moment.");
     }
@@ -567,6 +568,10 @@ function Planning({
               </div>
             ) : null}
             <div className="mt-6 grid gap-1">
+              <Trouble>{trouble}</Trouble>
+              {half.area && leftOut.some(({ why }) => why === "failed") ? (
+                <QuietButton onClick={find}>Look for places again</QuietButton>
+              ) : null}
               {plans.length > 0 ? <QuietButton onClick={() => go("reply")}>Change our ideas</QuietButton> : null}
               {half.reach < 60 && (plans.length === 0 || leftOut.some(({ why }) => why === "place" || why === "far")) ? (
                 <QuietButton onClick={() => go("from")}>I could go further</QuietButton>
