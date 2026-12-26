@@ -3,10 +3,10 @@ import { nearestArea } from "../areas";
 import type { LatLng } from "../geo";
 import type { Venue } from "../venues";
 import { bestStart, makeIdeas, wantedBy, type Idea } from "./ideas";
-import { choosePlaces, hopBetween, middleOf, rankPlaces, searchMiles, tripTo, type Side } from "./places";
+import { choosePlaces, detour, hopsOf, middleOf, rankPlaces, searchMiles, tripTo, type Side } from "./places";
 import { skyOver, type Sky } from "./sky";
 import { dayName, getPart, sharedTimes, splitTime, timeKey } from "./times";
-import type { Answer, AskerHalf, Hop, LeftOut, Need, Place, Plan, PlanStop, Reason, TimeKey } from "./types";
+import type { Answer, AskerHalf, LeftOut, Need, Place, Plan, PlanStop, Reason, TimeKey, Wanted } from "./types";
 
 // Turns two people's answers into up to three dates. In two steps, because
 // looking up a place costs money and thinking doesn't:
@@ -84,6 +84,14 @@ export function draftPlans(input: PlanInput): Draft {
   return { input, ideas, searches: [...searches.values()], leftOut };
 }
 
+/** How many more minutes on the road a stop is worth. */
+function worth(stop: Wanted, stops: readonly Wanted[]): number {
+  if (stop.from === "us") return 12;
+  // Without this one, would they still get something they picked?
+  const another = stops.some((other) => other !== stop && (other.from === stop.from || other.from === "both"));
+  return another ? 20 : 30;
+}
+
 /** Puts places into the ideas and works out the real times. */
 export function finishPlans(
   draft: Draft,
@@ -93,52 +101,66 @@ export function finishPlans(
   const asker = sideOf(input.asker);
   const asked = sideOf(input.asked);
   const sky = skies(input);
-  const plans: Plan[] = [];
-  const nowhere = new Set<string>();
+  const full: Plan[] = [];
+  /** Down to one stop, because the others were nowhere near it. */
+  const thin: Plan[] = [];
+  const dropped = new Map<string, "place" | "far">();
+  const choices = (stop: Wanted) =>
+    places[stop.activity.id]?.map((place): Place => ({ ...place, away: tripTo(place, asker, asked) })) ?? null;
 
   draft.ideas.forEach((idea, index) => {
     // A stop we found no place for drops out. A plan needs something left in it.
-    const stops = idea.stops.filter(({ activity }) => {
+    let stops = idea.stops.filter(({ activity }) => {
       const lookedUp = activity.find.by === "google" || activity.find.by === "map";
       const found = !lookedUp || (places[activity.id]?.length ?? 0) > 0;
-      if (!found) nowhere.add(activity.id);
+      if (!found) dropped.set(activity.id, "place");
       return found;
     });
     if (!stops.some((stop) => stop.from !== "us")) return;
 
-    const choices = stops.map(
-      ({ activity }) =>
-        places[activity.id]?.map((place): Place => ({ ...place, away: tripTo(place, asker, asked) })) ?? null,
-    );
-    const chosen = choosePlaces(choices, asker, asked);
+    // So does one that has them driving all over town, until the rest is close together.
+    let chosen = choosePlaces(stops.map(choices), asker, asked);
+    for (;;) {
+      const over = stops.map((stop, at) => detour(chosen, at) - worth(stop, stops));
+      const most = Math.max(...over);
+      if (most <= 0) break;
+      const far = over.indexOf(most);
+      if (!dropped.has(stops[far].activity.id)) dropped.set(stops[far].activity.id, "far");
+      stops = stops.filter((_, at) => at !== far);
+      chosen = choosePlaces(stops.map(choices), asker, asked);
+    }
+
     const plan = lay(
       idea.time,
       stops.map((stop, at) => ({
         id: stop.activity.id,
         from: stop.from,
         place: chosen[at],
-        others: choices[at]
-          ? rankPlaces(choices[at], asker, asked)
-              .filter((place) => place.id !== chosen[at]?.id)
-              .slice(0, 3)
-          : [],
+        others: rankPlaces(choices(stop) ?? [], asker, asked)
+          .filter((place) => place.id !== chosen[at]?.id)
+          .slice(0, 3),
       })),
       input,
       sky,
       idea.start,
     );
-    plans.push({ ...plan, id: `plan-${index + 1}` });
+    const lost = stops.length === 1 && idea.stops.length > 1;
+    const same = (other: Plan) =>
+      (lost || other.time === plan.time) &&
+      other.stops.map((stop) => stop.id).join() === plan.stops.map((stop) => stop.id).join();
+    if (![...full, ...thin].some(same)) (lost ? thin : full).push({ ...plan, id: `plan-${index + 1}` });
   });
 
+  const plans = [...full, ...thin];
   label(plans);
   const kept = new Set(plans.flatMap((plan) => plan.stops.map((stop) => stop.id)));
   return {
     plans,
     leftOut: [
       ...draft.leftOut,
-      ...[...nowhere]
-        .filter((id) => !kept.has(id) && wantedBy(input.asker.picks, input.asked.picks).some((w) => w.activity.id === id))
-        .map((id): LeftOut => ({ id, why: "place" })),
+      ...[...dropped]
+        .filter(([id]) => !kept.has(id) && wantedBy(input.asker.picks, input.asked.picks).some((w) => w.activity.id === id))
+        .map(([id, why]): LeftOut => ({ id, why })),
     ],
   };
 }
@@ -155,12 +177,7 @@ function lay(
   startAt?: number,
 ): Omit<Plan, "id"> {
   const { date, part } = splitTime(time);
-  let last: Place | null = null;
-  const hops = stops.map((stop): Hop | null => {
-    const hop = last && stop.place ? hopBetween(last, stop.place) : null;
-    if (stop.place) last = stop.place;
-    return hop;
-  });
+  const hops = hopsOf(stops.map((stop) => stop.place));
   const wanted = stops.map((stop) => ({ activity: getActivity(stop.id)!, from: stop.from }));
   const both = sharedTimes(input.asker.times, input.asked.times);
   const next = { morning: "afternoon", afternoon: "evening", evening: "night", night: null } as const;

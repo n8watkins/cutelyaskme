@@ -122,3 +122,21 @@ export function partAt(minute: number): Part {
   if (minute < 21 * 60) return "evening";
   return "night";
 }
+
+/** What day and minute it is somewhere right now. */
+export function nowIn(timeZone: string, at: Date = new Date()): { today: string; minute: number } {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(at);
+  const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)!.value;
+  return {
+    today: `${get("year")}-${get("month")}-${get("day")}`,
+    minute: Number(get("hour")) * 60 + Number(get("minute")),
+  };
+}

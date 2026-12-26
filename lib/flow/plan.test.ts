@@ -149,6 +149,36 @@ describe("making plans", () => {
   });
 });
 
+describe("when the places are far apart", () => {
+  /** Mini golf is an hour away from everything else they like. */
+  function farApart(given: PlanInput) {
+    const draft = draftPlans(given);
+    const found = pretendToSearch(draft);
+    found["mini-golf"] = found["mini-golf"].map((place) => ({ ...place, lat: place.lat + 0.45 }));
+    return { draft, ...finishPlans(draft, found) };
+  }
+  const given = input({
+    asker: { picks: ["mini-golf", "arcade"] },
+    asked: { picks: ["mini-golf", "taco-truck", "ice-cream"] },
+  });
+
+  it("doesn't drive them all over town", () => {
+    for (const plan of farApart(given).plans) {
+      for (const stop of plan.stops) expect(stop.hop?.minutes ?? 0).toBeLessThanOrEqual(30);
+    }
+  });
+
+  it("puts a whole date before one that lost its other stops", () => {
+    const { draft, plans } = farApart(given);
+    expect(draft.ideas[0].stops.some((stop) => stop.activity.id === "mini-golf")).toBe(true);
+    expect(plans[0].label).toBe("Best match");
+    expect(plans[0].stops.length).toBeGreaterThan(1);
+    const alone = plans.filter((plan) => plan.stops.length === 1);
+    expect(plans.slice(plans.length - alone.length)).toEqual(alone);
+    expect(new Set(alone.map((plan) => plan.stops[0].id)).size).toBe(alone.length);
+  });
+});
+
 describe("what someone needs", () => {
   it("rules out the asker's ideas, never what they picked themselves", () => {
     const { plans } = plansFor(

@@ -54,6 +54,23 @@ export function hopBetween(from: LatLng, to: LatLng): Hop {
   return { minutes: driveMinutes(from, to), by: "drive" };
 }
 
+/** Getting to each stop from the one before, passing over stops without a place. */
+export function hopsOf(places: readonly (LatLng | null)[]): (Hop | null)[] {
+  let last: LatLng | null = null;
+  return places.map((place) => {
+    const hop = last && place ? hopBetween(last, place) : null;
+    if (place) last = place;
+    return hop;
+  });
+}
+
+/** How many more minutes they're on the road because of one stop. */
+export function detour(places: readonly (LatLng | null)[], index: number): number {
+  const minutes = (route: readonly (LatLng | null)[]) =>
+    hopsOf(route).reduce((sum, hop) => sum + (hop?.minutes ?? 0), 0);
+  return minutes(places) - minutes(places.filter((_, at) => at !== index));
+}
+
 /** How hard a place is to get to for the two of them. Lower is better. */
 function tripCost(place: LatLng, asker: Side, asked: Side): number {
   const mine = driveMinutes(asker.area, place) / asker.reach;
@@ -68,9 +85,7 @@ function likedScore(place: Venue): number {
   return place.rating > 0 ? (place.rating - 4.2) * 12 : 0;
 }
 
-const CHOICES = 6;
-
-/** The nearest, best liked few places for one stop, best first. */
+/** The best places for one stop on its own, best first. */
 export function rankPlaces<P extends Venue>(places: readonly P[], asker: Side, asked: Side): P[] {
   return [...places]
     .map((place) => ({ place, cost: tripCost(place, asker, asked) - likedScore(place) }))
@@ -87,15 +102,19 @@ export function choosePlaces<P extends Venue>(
   asker: Side,
   asked: Side,
 ): (P | null)[] {
-  const ranked = stops.map((places) => (places ? rankPlaces(places, asker, asked).slice(0, CHOICES) : null));
+  const ranked = stops.map((places) => (places ? rankPlaces(places, asker, asked) : null));
   let best: (P | null)[] = ranked.map((places) => places?.[0] ?? null);
   let bestCost = Infinity;
 
   const walk = (index: number, chosen: (P | null)[], cost: number, last: P | null, first: P | null) => {
     if (cost >= bestCost) return;
     if (index === ranked.length) {
-      best = chosen;
-      bestCost = cost;
+      // They also have to get home from the last one.
+      const total = cost + (last && last !== first ? tripCost(last, asker, asked) * 0.4 : 0);
+      if (total < bestCost) {
+        best = chosen;
+        bestCost = total;
+      }
       return;
     }
     const places = ranked[index];

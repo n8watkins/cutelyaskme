@@ -1,4 +1,6 @@
-import type { Answer, Ask, AskerHalf, LeftOut, Plan } from "./types";
+import type { Answer, Ask, AskerHalf, Hop, LeftOut, Place, Plan } from "./types";
+import { splitTime } from "./times";
+import { hints } from "./words";
 
 // What each side's screens are told about an ask. Built on the server, read in
 // the browser, so this is where the privacy rules in docs/ask-flow.md live.
@@ -30,4 +32,52 @@ export type AskedView = {
   timeZone: string;
   state: "open" | "no" | "sent" | "set";
   picks: string[];
+  /** Once the date is set. */
+  date: DateView | null;
 };
+
+/** Show them the whole plan, or keep the places a surprise until they're there. */
+export type DateMode = "share" | "surprise";
+
+export type SetStop = {
+  id: string;
+  start: number;
+  end: number;
+  hop: Hop | null;
+  place: Pick<Place, "name" | "address" | "lat" | "lng"> | null;
+};
+
+/** The date once it's set, the way one of the two sees it. */
+export type DateView = {
+  day: string;
+  start: number;
+  end: number;
+  near: string | null;
+  /** About how long the trip to the first stop takes whoever is looking. */
+  away: number | null;
+  /** What to wear or bring. */
+  hints: string[];
+  /** Null while it's a surprise. */
+  stops: SetStop[] | null;
+};
+
+export function dateView(plan: Plan, who: "asker" | "asked", mode: DateMode): DateView {
+  const secret = who === "asked" && mode === "surprise";
+  return {
+    day: splitTime(plan.time).date,
+    start: plan.start,
+    end: plan.end,
+    near: plan.near,
+    away: plan.trip?.[who] ?? null,
+    hints: hints(plan),
+    stops: secret
+      ? null
+      : plan.stops.map(({ id, start, end, hop, place }) => ({
+          id,
+          start,
+          end,
+          hop,
+          place: place && { name: place.name, address: place.address, lat: place.lat, lng: place.lng },
+        })),
+  };
+}
