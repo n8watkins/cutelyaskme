@@ -1,4 +1,20 @@
 {
-  "activities": [],
+  "activities": [
+    "arcade",
+    "blanket-fort",
+    "boba",
+    "bookstore",
+    "coffee",
+    "ice-cream",
+    "karaoke",
+    "mini-golf",
+    "museum",
+    "picnic",
+    "pottery",
+    "ramen",
+    "roller-skating",
+    "sunset",
+    "taco-truck"
+  ],
   "looks": {}
 }
