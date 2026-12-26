@@ -107,6 +107,33 @@ test.describe("public experience", () => {
     await expect(phone.getByRole("radio", { name: "Beach" })).toBeChecked();
   });
 
+  test("the demo goes on with the same card, and starts over with a new one", async ({ page, isMobile }) => {
+    test.skip(isMobile, "Only a computer has room for the link back to the home page.");
+    const phone = page.getByRole("region", { name: "Your phone" });
+    const play = async (to: string) => {
+      await page.getByLabel(/^To/).fill(to);
+      await page.getByRole("link", { name: "Try the demo" }).last().click();
+      await expect(page).toHaveURL(/\/demo$/);
+    };
+    const goHome = async () => {
+      await page.getByRole("link", { name: "Cutely Ask Me" }).first().click();
+      await expect(page).toHaveURL(/\/$/);
+    };
+
+    await page.goto("/");
+    await play("Robin");
+    await phone.getByRole("button", { name: "Next, when you're free" }).click();
+    await expect(phone.getByRole("heading", { name: "When are you free?" })).toBeVisible();
+
+    await goHome();
+    await play("Robin");
+    await expect(phone.getByRole("heading", { name: "When are you free?" })).toBeVisible();
+
+    await goHome();
+    await play("Kim");
+    await expect(phone.getByLabel(/^To/)).toHaveValue("Kim");
+  });
+
   test("unknown paths answer 404 with the app's not-found page", async ({ page }) => {
     const response = await page.goto("/zz-no-such-page");
     expect(response?.status()).toBe(404);
