@@ -4,38 +4,41 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { noButtonLabels } from "@/lib/planner-copy";
 import { party } from "./Party";
 
-/** Room to keep between No and everything else, in pixels. */
-const GAP = 14;
-/** How far it leans, in degrees, and what its corners need beside it and above and below for that. */
-const LEAN = 4;
+/** Room to keep between No and Yes, in pixels. Their white edges take 7 of it. */
+const GAP = 12;
+/** What a leaning No needs beside it, and how far its two ends may go up and down. */
 const SIDES = 2;
-const CORNERS = 8;
+const RISE = 3;
 
 type Box = { x: number; y: number; width: number; height: number };
 
-function touches(a: Box, b: Box) {
-  return (
-    a.x < b.x + b.width + GAP && b.x < a.x + a.width + GAP && a.y < b.y + b.height + GAP && b.y < a.y + a.height + GAP
-  );
-}
+const between = (least: number, most: number) => least + Math.random() * Math.max(0, most - least);
 
-/** Somewhere else in the box: not on Yes, and not where it already is. */
+/** Somewhere else in the box: over Yes, under it or, if there's room, beside it. */
 function escape(room: { width: number; height: number }, yes: Box, no: Box): { x: number; y: number } {
-  const maxX = Math.max(SIDES, room.width - no.width - SIDES);
-  const maxY = Math.max(CORNERS, room.height - no.height - CORNERS);
-  let best = { x: no.x > maxX / 2 ? SIDES : maxX, y: no.y > maxY / 2 ? CORNERS : maxY };
+  const right = room.width - no.width - SIDES;
+  const bottom = room.height - no.height - RISE;
+  const over = yes.y - GAP - RISE - no.height;
+  const under = Math.min(bottom, yes.y + yes.height + GAP + RISE);
+  let best = { x: no.x, y: no.y };
   let farthest = 0;
-  for (let attempt = 0; attempt < 120; attempt += 1) {
-    const spot = { x: SIDES + Math.random() * (maxX - SIDES), y: CORNERS + Math.random() * (maxY - CORNERS) };
-    if (touches({ ...no, ...spot }, yes)) continue;
-    const far = Math.hypot(spot.x - no.x, spot.y - no.y);
+  for (let attempt = 0; attempt < 20 && farthest < 110; attempt += 1) {
+    const x = between(SIDES, right);
+    const beside = x + no.width + GAP <= yes.x || x >= yes.x + yes.width + GAP;
+    const y = beside ? between(RISE, bottom) : Math.random() < 0.5 ? between(RISE, over) : between(under, bottom);
+    const far = Math.hypot(x - no.x, y - no.y);
     if (far > farthest) {
-      best = spot;
+      best = { x, y };
       farthest = far;
     }
-    if (far > 110) break;
   }
   return best;
+}
+
+/** Up to 4 degrees either way. A long one leans less, or its ends would land on Yes. */
+function lean(width: number): string {
+  const most = Math.min(4, (360 * RISE) / (Math.PI * width));
+  return between(-most, most).toFixed(1);
 }
 
 /**
@@ -66,7 +69,7 @@ export function YesNo({ onYes }: { onYes: () => void }) {
       height: button.offsetHeight,
     });
     at.current = { x: next.x - button.offsetLeft, y: next.y - button.offsetTop };
-    button.style.transform = `translate(${at.current.x}px, ${at.current.y}px) rotate(${Math.round(Math.random() * 2 * LEAN - LEAN)}deg)`;
+    button.style.transform = `translate(${at.current.x}px, ${at.current.y}px) rotate(${lean(button.offsetWidth)}deg)`;
   }, [tries]);
 
   const dodge = () => setTries((count) => count + 1);
@@ -80,7 +83,7 @@ export function YesNo({ onYes }: { onYes: () => void }) {
           void party(event.currentTarget, 60);
           onYes();
         }}
-        className={`stuck main-button absolute left-1/2 top-1/2 h-16 w-44 max-[350px]:w-36 -translate-x-1/2 -translate-y-1/2 rounded-full text-2xl font-black yes-${Math.min(tries, 4)}`}
+        className={`stuck main-button yes-button absolute top-1/2 h-16 -translate-x-1/2 -translate-y-1/2 rounded-full text-2xl font-black yes-${Math.min(tries, 4)}`}
       >
         Yes!
       </button>

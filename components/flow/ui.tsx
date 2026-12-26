@@ -5,10 +5,13 @@ import type { LookId } from "@/lib/looks";
 import { Icon } from "./icons";
 import "./flow.css";
 
-/** The desk everything lies on, in the colors of a look. */
+/**
+ * The desk everything lies on, in the colors of a look. It cuts off what sticks out
+ * at the sides, or Safari lets the page wobble while the next screen slides in.
+ */
 export function Desk({ look, className = "", children }: { look: LookId; className?: string; children: ReactNode }) {
   return (
-    <div data-look={look} className={`flow flex flex-col ${className}`}>
+    <div data-look={look} className={`flow flex flex-col overflow-x-clip ${className}`}>
       {children}
     </div>
   );
