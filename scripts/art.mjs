@@ -2,11 +2,11 @@
 // art/STYLE_GUIDE.md.
 //   npm run art:prompts                      writes art/PROMPTS.md
 //   npm run art:prompts -- coffee            prints one prompt
-//   npm run art:prompts -- coffee christmas  prints it dressed up for a season
+//   npm run art:prompts -- coffee christmas  prints it dressed up for a look
 //   npm run art:prompts -- tea pie zoo cook  prints one for a sheet of four
 //   npm run art:import                       cuts out the pictures in art/inbox
 //   npm run art:status                       shows what is drawn and what is missing
-//   npm run art:status -- christmas          lists what is missing for a season
+//   npm run art:status -- christmas          lists what is missing for a look
 
 import { mkdir, readdir, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -58,9 +58,9 @@ async function prompts(names) {
   const look = DRESSED.find(({ id }) => id === names.at(-1))?.id;
   const asked = readName(fileFor(look ? names.slice(0, -1) : names, look));
   if (!asked) {
-    console.log("That isn't an idea in the app. Give one idea or four, and a season if you like:");
+    console.log("That isn't an idea in the app. Give one idea or four, and a look if you like:");
     console.log("  npm run art:prompts -- coffee christmas");
-    console.log(`The ideas are in art/PROMPTS.md. The seasons are ${DRESSED.map(({ id }) => id).join(", ")}.`);
+    console.log(`The ideas are in art/PROMPTS.md. The looks are ${DRESSED.map(({ id }) => id).join(", ")}.`);
     return;
   }
   const { ids } = asked;
@@ -138,7 +138,7 @@ async function save({ width, height, data }, file) {
   return webp.length;
 }
 
-async function status(season) {
+async function status(look) {
   const { activities, looks } = await drawnPictures();
   const columns = [["everyday", activities], ...DRESSED.map(({ id }) => [id, looks[id] ?? []])];
   const row = (name, cells) => {
@@ -150,7 +150,7 @@ async function status(season) {
     row(name, columns.map(([, drawn]) => `${pictures.filter(({ id }) => drawn.includes(id)).length}/${pictures.length}`));
   }
 
-  const [name, drawn] = columns.find(([name]) => name === season) ?? columns[0];
+  const [name, drawn] = columns.find(([name]) => name === look) ?? columns[0];
   console.log(`\nStill to draw, ${name}`);
   for (const shelf of SHELVES) {
     const missing = shelf.pictures.filter(({ id }) => !drawn.includes(id)).map(({ id }) => id);

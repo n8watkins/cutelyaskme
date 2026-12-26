@@ -1,6 +1,6 @@
 import { existsSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import seasons from "../art/seasons.json";
+import outfits from "../art/outfits.json";
 import { ACTIVITIES } from "./activities";
 import { DRESSED, dressUp, fileFor, promptFor, promptsPage, readName, sheetFor, SHELVES } from "./art-prompts";
 import drawn from "./pictures.json";
@@ -20,10 +20,10 @@ describe("the prompts", () => {
     expect(prompt).toContain("one single sticker shape with one thick even white border around all of it");
   });
 
-  it("dress the same two up for a season, without covering a face", () => {
-    expect(DRESSED.map((look) => look.id).sort()).toEqual(Object.keys(seasons).sort());
+  it("dress the same two up for a look, without covering a face", () => {
+    expect(DRESSED.map((look) => look.id).sort()).toEqual(Object.keys(outfits).sort());
     for (const { id } of DRESSED) {
-      const outfit = seasons[id as keyof typeof seasons];
+      const outfit = outfits[id as keyof typeof outfits];
       for (const prompt of [promptFor("coffee", id), sheetFor(IDS.slice(0, 4), id), dressUp(id)]) {
         expect(prompt).toContain(`${outfit} Nothing covers a face`);
       }
@@ -57,7 +57,7 @@ describe("file names", () => {
     "coffee (1).png",
     "sheet-coffee-ramen.png",
     "sheet-coffee-ramen-tea-boba-matcha.png",
-    "matcha/coffee.png",
+    "bubblegum/coffee.png",
     "looks/christmas/coffee.png",
   ])("aren't guessed: %s", (file) => {
     expect(readName(file)).toBeNull();
