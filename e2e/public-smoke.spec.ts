@@ -19,7 +19,9 @@ test.describe("public experience", () => {
     await page.goto("/");
 
     await expect(page).toHaveTitle("Cutely Ask Me: ask cutely, meet in the middle");
-    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/art\/share\/site\.png$/);
+    for (const tag of ['meta[property="og:image"]', 'meta[name="twitter:image"]']) {
+      await expect(page.locator(tag)).toHaveAttribute("content", /\/art\/share\/site\.png$/);
+    }
     await expect(page.getByRole("heading", { level: 1, name: "Ask cutely. Meet in the middle." })).toBeVisible();
     // The card to play with shows before anyone has to scroll.
     await expect(page.getByLabel(/^To/)).toBeInViewport();

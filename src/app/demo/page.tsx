@@ -12,11 +12,8 @@ const description =
 export const metadata: Metadata = {
   title: `${title} - Cutely Ask Me`,
   description,
-  openGraph: {
-    title,
-    description,
-    images: [{ url: SITE_PICTURE, width: 1200, height: 630, alt: "Will you go on a date with me?" }],
-  },
+  openGraph: { title, description, images: [SITE_PICTURE] },
+  twitter: { card: "summary_large_image", title, description, images: [SITE_PICTURE] },
 };
 
 export const viewport: Viewport = { themeColor: "#2b1526" };

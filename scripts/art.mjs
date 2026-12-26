@@ -175,11 +175,14 @@ async function share() {
       const { size } = await sharp(await page.screenshot()).png({ palette: true, effort: 10 }).toFile(to);
       console.log(`${path.relative(root, to)}  ${Math.round(size / 1024)} KB`);
     };
+    // The first page a browser draws can come out a hair different, so that one isn't kept.
+    await page.setContent(sharePage(styles, LOOKS[0].id, await shareCard("ask", LOOKS[0].id, LOOKS[0].question)));
+    await page.screenshot();
     for (const { id, question } of LOOKS) {
       await draw(sharePicture(id, "ask"), id, await shareCard("ask", id, question));
       await draw(sharePicture(id, "date"), id, await shareCard("yes", id, "It's a date!"));
     }
-    await draw(SITE_PICTURE, LOOKS[0].id, await siteCard(LOOKS[0]));
+    await draw(SITE_PICTURE.url, LOOKS[0].id, await siteCard(LOOKS[0]));
   } finally {
     await browser.close();
   }
