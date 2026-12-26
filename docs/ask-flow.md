@@ -137,6 +137,12 @@ dropping a stop costs nothing, because the other places are stored with the plan
 Asking for the same plans twice at once, from a second tab or after a reload, waits
 for the searches that are already under way instead of paying again.
 
+A place counts when it's around the middle, or when it takes neither of them longer than
+they said they'd go (`isInReach` in `lib/flow/places.ts`). So the only ice rink in town can
+be in a plan without being halfway, and "I could go further" brings in more. The open map
+only knows what's inside the circle it's asked about. When that's nothing, it gets one
+more, wider look.
+
 The whole look-up gets 15 seconds, and each request at most 8 of those. What isn't
 back by then is left out as `failed`, and the plans are made from the rest.
 
@@ -161,6 +167,7 @@ allows one request a second and no search while you type.
 
 `/demo` is the same screens with a pretend server (`components/flow/Demo.tsx`). It
 saves nothing and looks nothing up: its places are the 197 in
-`lib/flow/sample-places.ts`, real ones around Los Angeles. `lib/flow/demo.test.ts`
+`lib/flow/sample-places.ts`, real ones around Los Angeles. That's only a few for each idea,
+so here a trip can be longer than they said. `lib/flow/demo.test.ts`
 checks that the story it tells (`lib/flow/demo.ts`) always ends in three dates in
 the middle.

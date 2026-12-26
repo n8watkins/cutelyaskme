@@ -114,7 +114,7 @@ export function leftOutText(why: LeftOut["why"], them: string): string {
     case "needs":
       return `doesn't fit what ${them} asked for`;
     case "place":
-      return "nowhere between you two";
+      return "nowhere close enough for you both";
     case "closed":
       return "every place we found is closed then";
     case "failed":

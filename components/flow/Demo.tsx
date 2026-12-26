@@ -276,7 +276,7 @@ function Play({ intro, next }: DemoProps) {
         <p className="mt-4 hidden text-[0.95rem] font-bold leading-snug opacity-80 lg:block">
           {over
             ? `That's all of it. Tap "${STEPS[0]}" to start over.`
-            : "Tap one to skip ahead with made-up answers. The places are real spots in Los Angeles."}
+            : "Tap one to skip ahead with made-up answers. The demo knows a few real places in Los Angeles. The app looks everywhere."}
         </p>
         {over && next ? <div className="mt-5 hidden lg:block">{next}</div> : null}
       </div>

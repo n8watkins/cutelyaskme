@@ -28,10 +28,13 @@ export function middleOf(asker: Side, asked: Side): LatLng {
   };
 }
 
-/** How wide to look around the middle, in miles. Never tiny, never the whole county. */
+/** Never look wider around the middle than this, in miles. It would be the whole county. */
+export const MOST_MILES = 12;
+
+/** How wide to look around the middle, in miles. Never tiny. */
 export function searchMiles(asker: Side, asked: Side): number {
   const apart = haversineMiles(asker.area, asked.area);
-  return Math.min(12, Math.max(4, apart / 2));
+  return Math.min(MOST_MILES, Math.max(4, apart / 2));
 }
 
 /** A drive, as a round number people would say. An estimate, so call it "about". */
@@ -47,6 +50,21 @@ export function driveMinutes(from: LatLng, to: LatLng): number {
 export function tripTo(place: LatLng, asker: Side, asked: Side): Trip {
   const about = (minutes: number) => Math.max(5, Math.round(minutes / 5) * 5);
   return { asker: about(driveMinutes(asker.area, place)), asked: about(driveMinutes(asked.area, place)) };
+}
+
+/** Longer than someone said they'd go. The minutes are an estimate, so a few more don't count. */
+export function isTooLong(minutes: number, reach: Reach): boolean {
+  return minutes > reach * 1.1;
+}
+
+/**
+ * Whether a place can be in their plan: around the middle, or no further than each of them
+ * said they'd go. The only ice rink in town doesn't have to be halfway.
+ */
+export function isInReach(place: LatLng, asker: Side, asked: Side): boolean {
+  if (haversineMiles(middleOf(asker, asked), place) <= searchMiles(asker, asked) * 1.5) return true;
+  const trip = tripTo(place, asker, asked);
+  return !isTooLong(trip.asker, asker.reach) && !isTooLong(trip.asked, asked.reach);
 }
 
 /** Whether even the middle is over two hours away for both, as it is for people in different cities. */
