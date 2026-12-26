@@ -7,6 +7,7 @@ import { NextRequest, type NextResponse } from "next/server";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { dropStop, startPlanAt, swapPlace, toChoice, type Search } from "./flow/plan";
 import type { Answer, Ask, AskerHalf, Plan, TimeKey } from "./flow/types";
+import { validatedLoginReturnPath } from "./login-return";
 import { verifyPlanCapability } from "./plan-capability";
 import { planCapabilityCookieName } from "./plan-route-access";
 import { areRecipientPlanDetailsVisible } from "./plan-visibility";
@@ -727,7 +728,7 @@ describe.sequential("the date", () => {
       capabilityVersion: 2,
     });
     // It is theirs now, so neither the link nor the cookie opens it for anyone else.
-    expect((await redeem(token)).headers.get("location")).toBe("http://localhost/login");
+    expect((await redeem(token)).cookies.getAll()).toEqual([]);
     const unclaimed = { ...plan, capabilityVersion: 2 };
     expect(claims.mayClaimPlan(unclaimed, "", { userId: "sam-2", emailAddresses, capability })).toBe(false);
   });
@@ -747,7 +748,15 @@ describe.sequential("the date", () => {
         body: "Alex has a date all planned for you ✨",
       }),
     );
-    expect((await redeem(token)).headers.get("location")).toBe("http://localhost/login");
+    // The finished link takes Sam there as well, once we know that it's Sam.
+    session.userId = "sam-1";
+    const opened = await redeem(token);
+    expect(opened.headers.get("location")).toBe(`http://localhost/plan/${planId}`);
+    expect(opened.cookies.getAll()).toEqual([]);
+    session.userId = null;
+    const signIn = new URL((await redeem(token)).headers.get("location")!);
+    expect(signIn.pathname).toBe("/login");
+    expect(validatedLoginReturnPath(signIn.searchParams.get("returnTo"))).toBe(`/plan/${planId}`);
 
     // A surprise stays one until half past six on the day.
     const seenAt = (iso: string) =>
