@@ -1,10 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { daysFrom, isAhead, isTimeKey, sortTimes } from "@/lib/flow/times";
-import type { Ask, TimeKey } from "@/lib/flow/types";
-import { isLookId, looksFor, type LookId } from "@/lib/looks";
+import { daysFrom, isAhead, sortTimes } from "@/lib/flow/times";
+import type { Ask } from "@/lib/flow/types";
 import { formatName } from "@/lib/planner-copy";
+import { EMPTY, askFrom, lookOf, readAskDraft, type AskDraft } from "./ask-draft";
 import { AskCard, AskForm } from "./AskCard";
 import { useDraft, useNow, useSteps, type Now } from "./hooks";
 import { Icon, type IconName } from "./icons";
@@ -12,33 +12,7 @@ import { LookPicker } from "./LookPicker";
 import { TimeGrid } from "./TimeGrid";
 import { Desk, MainButton, QuietButton, Screen, Trouble } from "./ui";
 
-export type AskDraft = { to: string; from: string; look: LookId | null; times: TimeKey[] };
-
-const EMPTY: AskDraft = { to: "", from: "", look: null, times: [] };
 const STEPS = ["card", "times", "send"] as const;
-
-export function readAskDraft(saved: unknown): AskDraft {
-  const { to, from, look, times } = (saved ?? {}) as Partial<Record<keyof AskDraft, unknown>>;
-  return {
-    to: typeof to === "string" ? to : "",
-    from: typeof from === "string" ? from : "",
-    look: isLookId(look) ? look : null,
-    times: Array.isArray(times) ? times.filter(isTimeKey) : [],
-  };
-}
-
-/** What's written so far, tidied up. Null while something is still missing. */
-export function askFrom(draft: AskDraft, now: Now): Ask | null {
-  // A draft from last week still has last week's times in it.
-  const times = draft.times.filter((time) => isAhead(time, now.today, now.minute));
-  if (!draft.to.trim() || !draft.from.trim() || times.length === 0) return null;
-  return {
-    to: formatName(draft.to),
-    from: formatName(draft.from),
-    look: draft.look ?? looksFor(now.today)[0].id,
-    times,
-  };
-}
 
 /** Writing an ask: the card, when you're free, and off it goes. */
 export function NewAsk({
@@ -77,7 +51,7 @@ export function NewAsk({
     setTrouble(null);
     setDraft({ ...draft, ...part });
   };
-  const look = draft.look ?? looksFor(now.today)[0].id;
+  const look = lookOf(draft, now.today);
   const to = formatName(draft.to);
   const from = formatName(draft.from);
   const named = draft.to.trim() !== "" && draft.from.trim() !== "";
@@ -186,7 +160,7 @@ export function NewAsk({
           </>
         }
       >
-        <div className="tilt-a mx-auto w-full max-w-[330px]">
+        <div className="tilt-a mx-auto mt-3 w-full max-w-[330px]">
           <AskCard look={look} to={to} from={from} />
         </div>
         <h2 className="mt-7 text-xl font-black">Then what?</h2>

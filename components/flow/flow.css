@@ -441,6 +441,17 @@
     background-color 140ms ease-out;
 }
 
+/* It can't dodge for someone who wants less motion, and what it says gets longer. So there it waits under Yes. */
+@media (prefers-reduced-motion: reduce) {
+  .no-button {
+    top: auto;
+    right: 50%;
+    bottom: 0;
+    margin: 0;
+    translate: 50% 0;
+  }
+}
+
 /* Every no makes the yes a little bigger. */
 .yes-1 { scale: 1.04; }
 .yes-2 { scale: 1.08; }

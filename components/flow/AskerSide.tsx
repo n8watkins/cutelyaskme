@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getActivity } from "@/lib/activities";
 import type { Area } from "@/lib/areas";
 import { toChoice, type Choice, type PlanSetting } from "@/lib/flow/plan";
@@ -8,7 +8,7 @@ import { ideasFor } from "@/lib/flow/sheet";
 import { isAhead, isTimeKey, sharedTimes } from "@/lib/flow/times";
 import { MAX_PICKS, REACHES, type AskerHalf, type LeftOut, type Plan, type Reach, type TimeKey } from "@/lib/flow/types";
 import { dateView, type AskerView, type DateMode, type DateView } from "@/lib/flow/views";
-import { leftOutText, list, NEED_NAMES, timesText } from "@/lib/flow/words";
+import { ideaName, leftOutText, list, NEED_NAMES, timesText } from "@/lib/flow/words";
 import type { LatLng } from "@/lib/geo";
 import type { LookId } from "@/lib/looks";
 import { AreaPicker, ReachPicker, type AreaSearch } from "./AreaPicker";
@@ -80,7 +80,9 @@ export function AskerSide({
   leftOutNote?: string;
 }) {
   const { ask } = view;
-  const [sent, setSent] = useState(false);
+  /** Kept on this phone, so it doesn't ask them to send it again tomorrow. */
+  const [sent, setSent] = useDraft(draftKey && `${draftKey}:sent`, false, Boolean);
+  const [copied, setCopied] = useState(false);
   /** The date they just set, until the server says the same. */
   const [done, setDone] = useState<DateView | null>(null);
 
@@ -135,11 +137,10 @@ export function AskerSide({
     return (
       <Desk look={ask.look}>
         <Screen
-          key={sent ? "sent" : "send"}
-          title={sent ? `Now it's up to ${ask.to}` : `Send it to ${ask.to}`}
+          title={copied ? `Now paste it to ${ask.to}` : sent ? `Now it's up to ${ask.to}` : `Send it to ${ask.to}`}
           lead={
-            sent
-              ? "Their answer shows up right here. We'll email you too."
+            copied || sent
+              ? `${ask.to}'s answer shows up right here. We'll email you too.`
               : `${ask.to} only needs this link. No app, no account.`
           }
           foot={
@@ -148,12 +149,15 @@ export function AskerSide({
               label={sent ? "Send it again" : `Text it to ${ask.to}`}
               message={`${ask.to}, I made you something:`}
               url={link}
-              onShared={() => setSent(true)}
+              onShared={(how) => {
+                setSent(true);
+                setCopied(how === "copied");
+              }}
               deliver={api.deliver}
             />
           }
         >
-          <div className="tilt-b mx-auto w-full max-w-[330px]">
+          <div className="tilt-b mx-auto mt-3 w-full max-w-[330px]">
             <AskCard look={ask.look} to={ask.to} from={ask.from} />
           </div>
         </Screen>
@@ -195,6 +199,14 @@ function CallOff({ them, callOff }: { them: string; callOff: () => Promise<void>
   const [sure, setSure] = useState(false);
   const [busy, setBusy] = useState(false);
   const [trouble, setTrouble] = useState<string | null>(null);
+  const question = useRef<HTMLHeadingElement>(null);
+
+  // It opens at the bottom of the page, half behind the button that's always there.
+  useEffect(() => {
+    if (!sure) return;
+    question.current?.focus({ preventScroll: true });
+    question.current?.scrollIntoView({ block: "center" });
+  }, [sure]);
 
   if (!sure) {
     return (
@@ -205,7 +217,9 @@ function CallOff({ them, callOff }: { them: string; callOff: () => Promise<void>
   }
   return (
     <div className="paper mt-7 rounded-lg px-5 py-4">
-      <h2 className="text-xl font-black">Call it off?</h2>
+      <h2 ref={question} tabIndex={-1} className="text-xl font-black outline-none">
+        Call it off?
+      </h2>
       <p className="mt-1 font-bold leading-snug">You can&apos;t turn this back on. {them} sees it on the same link.</p>
       <div className="mt-4 grid gap-3">
         <Trouble>{trouble}</Trouble>
@@ -521,6 +535,7 @@ function Planning({
                 ? "Try another idea, or go a little further."
                 : "Open one to change it. Nothing is sent until you say so."
             }
+            foot={plans.length === 0 ? <MainButton onClick={() => go("reply")}>Change our ideas</MainButton> : null}
           >
             <div className="grid gap-6">
               {plans.map((plan) => (
@@ -541,7 +556,9 @@ function Planning({
                 <h2 className="font-black">Not this time</h2>
                 <ul className="mt-1 grid gap-1 font-bold leading-snug text-[var(--faint)]">
                   {leftOut.map((left) => (
-                    <li key={left.id}>{leftOutText(left, to)}.</li>
+                    <li key={left.id}>
+                      <span className="text-[var(--ink)]">{ideaName(left.id)}:</span> {leftOutText(left.why, to)}
+                    </li>
                   ))}
                 </ul>
                 {leftOutNote && leftOut.some((left) => left.why === "place") ? (
@@ -549,9 +566,12 @@ function Planning({
                 ) : null}
               </div>
             ) : null}
-            <QuietButton className="mt-6" onClick={() => go("reply")}>
-              Change our ideas
-            </QuietButton>
+            <div className="mt-6 grid gap-1">
+              {plans.length > 0 ? <QuietButton onClick={() => go("reply")}>Change our ideas</QuietButton> : null}
+              {half.reach < 60 && (plans.length === 0 || leftOut.some(({ why }) => why === "place" || why === "far")) ? (
+                <QuietButton onClick={() => go("from")}>I could go further</QuietButton>
+              ) : null}
+            </div>
           </Screen>
         </Desk>
       );

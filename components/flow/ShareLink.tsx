@@ -23,7 +23,8 @@ export function ShareLink({
   /** What goes in the text, in front of the link. */
   message: string;
   url?: string;
-  onShared?: () => void;
+  /** Copied is only halfway: they still have to paste it. */
+  onShared?: (how: "sent" | "copied") => void;
   /** The demo passes it to the other phone on the page instead. */
   deliver?: () => void;
 }) {
@@ -38,7 +39,7 @@ export function ShareLink({
     try {
       await navigator.clipboard.writeText(text);
       setSaid(`Copied. Paste it in your chat with ${them}.`);
-      onShared?.();
+      onShared?.("copied");
     } catch {
       setSaid(`Copying didn't work here. This is the ${what}: ${url ?? message}`);
     }
@@ -46,13 +47,13 @@ export function ShareLink({
   const share = async () => {
     if (deliver) {
       deliver();
-      onShared?.();
+      onShared?.("sent");
       return;
     }
     if (!sheet) return copy();
     try {
       await navigator.share({ text: message, url });
-      onShared?.();
+      onShared?.("sent");
     } catch (error) {
       // Closing the sheet isn't a problem. Anything else is, so copy it instead.
       if (!(error instanceof DOMException && error.name === "AbortError")) await copy();
@@ -66,7 +67,7 @@ export function ShareLink({
       </p>
       <MainButton onClick={share}>
         <Icon name="send" className="h-5 w-5" />
-        {sheet || deliver ? label : `Copy the ${what}`}
+        {sheet || deliver ? label : `Copy the ${what} for ${them}`}
       </MainButton>
       {sheet && !deliver ? (
         <QuietButton className="mt-2" onClick={copy}>

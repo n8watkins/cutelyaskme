@@ -4,10 +4,8 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { sendAsk } from "@/lib/flow/api";
 import { nowIn } from "@/lib/flow/times";
-import { DEFAULT_LOOK, type LookId } from "@/lib/looks";
-import { readDraft } from "./hooks";
-import { ASK_DRAFT, deviceZone, startOver } from "./LiveNewAsk";
-import { askFrom, readAskDraft } from "./NewAsk";
+import { ASK_DRAFT, askFrom, lookOf, readAskDraft, startOver } from "./ask-draft";
+import { deviceZone, readDraft, type Now } from "./hooks";
 import { Desk, MainButton, QuietButton, Screen } from "./ui";
 
 /** One request at a time, however often React starts this screen. */
@@ -24,13 +22,13 @@ async function sendWhatsWritten(): Promise<string> {
 }
 
 /** /ask/send, right after signing in: sends what they wrote before, without another tap. */
-export function SendDraft() {
+export function SendDraft({ guess }: { guess: Now }) {
   const router = useRouter();
   const [trouble, setTrouble] = useState<string | null>(null);
-  const [look, setLook] = useState<LookId>(DEFAULT_LOOK);
+  const [look, setLook] = useState(() => lookOf(null, guess.today));
 
   const send = useCallback(async () => {
-    setLook(readDraft(ASK_DRAFT, readAskDraft)?.look ?? DEFAULT_LOOK);
+    setLook(lookOf(readDraft(ASK_DRAFT, readAskDraft), nowIn(deviceZone()).today));
     setTrouble(null);
     try {
       sending ??= sendWhatsWritten();

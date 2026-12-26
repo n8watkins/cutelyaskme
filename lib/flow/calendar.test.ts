@@ -36,6 +36,12 @@ describe("a date in a calendar", () => {
     expect(file).toContain("9:30 PM Ramen\\, Noodles\\, Inc");
   });
 
+  it("has what calendar apps insist on", () => {
+    const file = eventFile(late, "Sam", link);
+    expect(file).toContain("\r\nUID:abc@cutelyaskme\r\n");
+    expect(file).toMatch(/\r\nDTSTAMP:\d{8}T\d{6}Z\r\n/);
+  });
+
   it("gives nothing away about a surprise", () => {
     const file = eventFile({ ...late, stops: null }, "Alex", link);
     expect(file).not.toMatch(/ramen|noodles|LOCATION/i);

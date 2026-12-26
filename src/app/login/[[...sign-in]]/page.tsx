@@ -1,4 +1,7 @@
+import { FlowPage } from "@/components/flow/FlowPage";
 import { SignInGate } from "@/components/SignInGate";
+import { SEND_ASK_PATH } from "@/lib/auth-routes";
+import { likelyNow } from "@/lib/flow/times";
 import { validatedLoginReturnPath } from "@/lib/login-return";
 
 export const metadata = {
@@ -22,5 +25,12 @@ export default async function LoginPage({
     validatedLoginReturnPath(params.redirect_url) ??
     validatedLoginReturnPath(params.redirect) ??
     "/dashboard";
+  if (returnTo === SEND_ASK_PATH) {
+    return (
+      <FlowPage>
+        <SignInGate returnTo={returnTo} guess={likelyNow()} />
+      </FlowPage>
+    );
+  }
   return <SignInGate returnTo={returnTo} />;
 }
