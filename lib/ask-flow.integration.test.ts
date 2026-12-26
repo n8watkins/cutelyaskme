@@ -1,5 +1,6 @@
 import { createClient, type Client } from "@libsql/client";
 import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { rm } from "node:fs/promises";
 import path from "node:path";
 import { inspect, promisify } from "node:util";
@@ -170,7 +171,7 @@ function redeem(token: string) {
 /** What Alex's page shows. */
 async function askerSees(id: string) {
   const saved = await asks.findOwnAsk(id, "alex-1");
-  return saved && asks.askerView(saved);
+  return saved && asks.askerView(saved, new Date());
 }
 
 /** What the link shows, the way its page asks for it. */
@@ -245,8 +246,7 @@ beforeEach(async () => {
   outside.sendPush.mockReset().mockResolvedValue("sent");
   outside.lookUp.mockReset().mockImplementation(async (searches: Search[]) => ({
     places: findSome(searches),
-    outOfBudget: false,
-    failed: [],
+    missed: {},
   }));
 });
 
@@ -270,7 +270,6 @@ describe.sequential("an ask", () => {
       state: "waiting",
       note: "",
       answer: null,
-      half: null,
       made: null,
       date: null,
       planId: null,
@@ -305,6 +304,37 @@ describe.sequential("an ask", () => {
       expect(await send(routes.ask, body)).toEqual(refusal(400));
     }
     expect(await rows("SELECT invite_id FROM asks")).toEqual(before);
+  });
+
+  it("stays one ask when the same card is sent again", async () => {
+    session.userId = "alex-1";
+    const id = randomUUID();
+    const card = { ask: ASK, timeZone: LA, id };
+    const { status, body } = await send(routes.ask, card);
+    expect(status).toBe(200);
+    expect(body).toEqual({ id, token: expect.any(String) });
+    // The answer got lost on the way, so they tap again.
+    expect((await send(routes.ask, card)).body).toEqual(body);
+    expect(await rows("SELECT invite_id FROM asks WHERE invite_id = ?", id)).toHaveLength(1);
+
+    // The same phone with another account gets its own, and never the first one's link.
+    session.userId = "alex-2";
+    const other = await send(routes.ask, card);
+    expect(other.status).toBe(200);
+    expect(other.body.id).not.toBe(id);
+    expect(other.body.token).not.toBe(body.token);
+
+    expect(await send(routes.ask, { ...card, id: "plan-1" })).toEqual(refusal(400));
+  });
+
+  it("is saved for everyone when a lot of them come in at the same moment", async () => {
+    const cards = Array.from({ length: 12 }, () => randomUUID());
+    const made = await Promise.all(cards.map((id) => asks.createAsk("alex-1", ASK, LA, id)));
+    expect(made.map(({ id }) => id)).toEqual(cards);
+
+    const again = await Promise.all(cards.map(() => asks.createAsk("alex-1", ASK, LA, cards[0])));
+    expect(again).toEqual(cards.map(() => made[0]));
+    expect(await rows("SELECT invite_id FROM asks WHERE invite_id = ?", cards[0])).toHaveLength(1);
   });
 
   it("counts with the older invites, ten an hour", async () => {
@@ -392,7 +422,7 @@ describe.sequential("an answer", () => {
 
     const view = await askerSees(id);
     const { picks, times, reach, needs, note } = ANSWER;
-    expect(view).toMatchObject({ state: "yes", half: null, made: null, date: null, planId: null });
+    expect(view).toMatchObject({ state: "yes", made: null, date: null, planId: null });
     expect(view?.answer).toEqual({ picks, times, reach, needs, note });
     expectNoArea(view);
     // Alex has the link as well, so it only shows Sam what they picked.
@@ -454,6 +484,25 @@ describe.sequential("an answer", () => {
     expect(ask.half?.times).toEqual(times.slice(1));
   });
 
+  it("gets too late when every day that was picked has gone by", async () => {
+    session.userId = "late-1";
+    const { id, token } = (await send(routes.ask, { ask: ASK, timeZone: LA })).body;
+    session.userId = "late-2";
+    await send(routes.reply, { token, answer: ANSWER });
+
+    const seen = async (at: string) => ({
+      link: (await linkView(token, new Date(at)))?.state,
+      lists: [
+        ...(await asks.listAsks("late-1", new Date(at))),
+        ...(await asks.listAsks("late-2", new Date(at))),
+      ].map(({ state }) => state),
+    });
+    // Half past seven that evening is the last moment for a date that starts by half past eight.
+    expect(await seen("2027-01-03T03:30:00Z")).toEqual({ link: "sent", lists: ["yes", "yes"] });
+    expect(await seen("2027-01-03T03:31:00Z")).toEqual({ link: "late", lists: ["late", "late"] });
+    expect((await asks.findAsk(id))?.ask.answeredAt).not.toBeNull();
+  });
+
   it("has one winner when two come in at the same moment", async () => {
     const { id } = await newAsk();
     const won = await Promise.all([
@@ -467,6 +516,22 @@ describe.sequential("an answer", () => {
     expect(await rows("SELECT kind FROM notification_jobs WHERE invite_id = ?", id)).toEqual([
       { kind: won[0] ? "ask_answered" : "ask_declined" },
     ]);
+  });
+});
+
+describe.sequential("when the database can't be reached to count", () => {
+  it("nobody is told that they tried too often", async () => {
+    const { token } = await newAsk();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await client.execute("ALTER TABLE service_budgets RENAME TO service_budgets_away");
+    const ask = await send(routes.ask, { ask: ASK, timeZone: LA });
+    session.userId = null;
+    const reply = await send(routes.reply, { token, answer: ANSWER });
+    await client.execute("ALTER TABLE service_budgets_away RENAME TO service_budgets");
+    vi.restoreAllMocks();
+
+    expect([ask, reply]).toEqual([refusal(503), refusal(503)]);
+    expect((await linkView(token))?.state).toBe("open");
   });
 });
 
@@ -490,14 +555,14 @@ describe.sequential("the plans", () => {
 
     const { status, body } = await send(routes.plans, { half: HALF }, id);
     expect(status).toBe(200);
-    expect(Object.keys(body)).toEqual(["plans", "leftOut"]);
+    expect(body).toEqual({ plans: expect.any(Array), leftOut: expect.any(Array), half: HALF, at: NOW.toISOString() });
     expect(body.plans).toHaveLength(3);
     expect(body.plans[0].trip).toEqual({ asker: expect.any(Number), asked: expect.any(Number) });
     expectNoArea(body);
     expect(outside.lookUp).toHaveBeenCalledExactlyOnceWith(expect.any(Array), "alex-1");
 
     const view = await askerSees(id);
-    expect(view).toMatchObject({ state: "yes", half: HALF, made: body });
+    expect(view).toMatchObject({ state: "yes", made: body });
     expectNoArea(view);
     expect(await linkView(token)).toEqual({
       token,
@@ -530,21 +595,23 @@ describe.sequential("the plans", () => {
   it("make way for new ones until the date is set", async () => {
     const { id } = await plannedAsk();
     const half = { ...HALF, picks: ["bookstore"] };
+    vi.setSystemTime(NOW.getTime() + 1000);
     const { body } = await send(routes.plans, { half }, id);
-    expect(await askerSees(id)).toMatchObject({ half, made: body });
+    expect(body).toMatchObject({ half, at: new Date(NOW.getTime() + 1000).toISOString() });
+    expect((await askerSees(id))?.made).toEqual(body);
   });
 
   it("stay as they were when there is no looking anything up", async () => {
     const { id, plans } = await plannedAsk();
-    const nothing = { places: {}, outOfBudget: false, failed: [] };
+    const none = (why: "failed" | "limit") => async (searches: Search[]) => ({
+      places: {},
+      missed: Object.fromEntries(searches.map(({ id }) => [id, why])),
+    });
 
-    outside.lookUp.mockResolvedValueOnce({ ...nothing, outOfBudget: true });
+    outside.lookUp.mockImplementationOnce(none("limit"));
     expect(await send(routes.plans, { half: HALF }, id)).toEqual(refusal(429));
 
-    outside.lookUp.mockImplementationOnce(async (searches: Search[]) => ({
-      ...nothing,
-      failed: searches.map((search) => search.id),
-    }));
+    outside.lookUp.mockImplementationOnce(none("failed"));
     expect(await send(routes.plans, { half: HALF }, id)).toEqual(refusal(503));
 
     const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
@@ -565,13 +632,48 @@ describe.sequential("the plans", () => {
 
   it("can come to nothing, which is an answer too", async () => {
     const { id } = await answeredAsk();
-    outside.lookUp.mockResolvedValueOnce({ places: {}, outOfBudget: false, failed: ["arcade"] });
+    outside.lookUp.mockResolvedValueOnce({ places: {}, missed: { arcade: "failed" } });
     const { status, body } = await send(routes.plans, { half: HALF }, id);
     expect(status).toBe(200);
     expect(body.plans).toEqual([]);
     // One we couldn't look up, and one that isn't there, are different news.
     expect(body.leftOut).toContainEqual({ id: "arcade", why: "failed" });
     expect(body.leftOut).toContainEqual({ id: "mini-golf", why: "place" });
+  });
+
+  it("say which ideas have to wait until tomorrow, and by then that has passed", async () => {
+    const { id } = await answeredAsk();
+    outside.lookUp.mockImplementationOnce(async (searches: Search[]) => ({
+      places: { ...findSome(searches), arcade: undefined },
+      missed: { arcade: "limit" },
+    }));
+    const { body } = await send(routes.plans, { half: HALF }, id);
+    expect(body.leftOut).toContainEqual({ id: "arcade", why: "limit" });
+    expect((await askerSees(id))?.made).toEqual(body);
+
+    vi.setSystemTime(NOW.getTime() + 24 * HOUR);
+    expect((await askerSees(id))?.made?.leftOut).toContainEqual({ id: "arcade", why: "failed" });
+  });
+
+  it("go by the clock where they meet, wherever the card was written", async () => {
+    session.userId = "alex-1";
+    const { body: made } = await send(routes.ask, { ask: ASK, timeZone: "America/New_York" });
+    session.userId = null;
+    const answer = { ...ANSWER, picks: ["sunset"] };
+    expect((await send(routes.reply, { token: made.token, answer })).status).toBe(200);
+    session.userId = "alex-1";
+    const { body } = await send(routes.plans, { half: { ...HALF, picks: ["sunset"] } }, made.id);
+
+    // The sun sets at 4:54 PM there that day. In New York it is 7:54 PM by then.
+    const sunset = body.plans[0].why.find((reason: { kind: string }) => reason.kind === "sunset").at;
+    expect(sunset).toBeGreaterThan(16.5 * 60);
+    expect(sunset).toBeLessThan(17.5 * 60);
+    expect((await askerSees(made.id))?.timeZone).toBe(LA);
+
+    const { status } = await send(routes.date, { choice: toChoice(body.plans[0]), mode: "share" }, made.id);
+    expect(status).toBe(200);
+    expect((await linkView(made.token))?.timeZone).toBe(LA);
+    expect(await rows("SELECT timezone FROM date_plans WHERE invite_id = ?", made.id)).toEqual([{ timezone: LA }]);
   });
 
   it("leave out the part of today that has gone by", async () => {
@@ -588,7 +690,7 @@ describe.sequential("the plans", () => {
     const { body: soon } = await send(routes.plans, { half: { ...HALF, times } }, id);
     expect(soon.plans.length).toBeGreaterThan(0);
     for (const plan of soon.plans) expect(plan.start).toBeGreaterThanOrEqual(20 * 60);
-    expect((await askerSees(id))?.half?.times).toEqual(times);
+    expect((await askerSees(id))?.made?.half.times).toEqual(times);
 
     // Eleven at night, and nobody chose one in time.
     vi.setSystemTime(new Date("2026-12-30T07:00:00Z"));

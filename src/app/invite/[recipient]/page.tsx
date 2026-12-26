@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cache } from "react";
 import { LazyDatePlanner } from "@/components/date-planner/LazyDatePlanner";
+import EdgePage, { primaryAction, secondaryAction } from "@/components/EdgePage";
 import { FlowPage } from "@/components/flow/FlowPage";
 import { LiveAskedSide } from "@/components/flow/LiveAskedSide";
 import { askedView, askState, findAskByToken } from "@/lib/asks";
@@ -104,17 +105,23 @@ export default async function InvitePage({ params }: InvitePageProps) {
 
     if (!invite) {
       return (
-        <main className="flex min-h-svh items-center justify-center px-4">
-          <div className="text-center">
-            <div className="mb-4 text-5xl">🔍</div>
-            <h1 className="text-2xl font-black text-[#3a2530]">
-              Invite not found
-            </h1>
-            <p className="mt-2 text-[#8a6a78]">
-              This link may have expired or been removed.
-            </p>
-          </div>
-        </main>
+        <EdgePage
+          emoji="🔍"
+          label="Invite not found"
+          title="There's no invite behind this link."
+          actions={
+            <>
+              <Link href="/ask" className={primaryAction}>
+                Ask someone out
+              </Link>
+              <Link href="/" className={secondaryAction}>
+                Go home
+              </Link>
+            </>
+          }
+        >
+          It may be old, or cut short on the way. Open it again from the text they sent you.
+        </EdgePage>
       );
     }
 

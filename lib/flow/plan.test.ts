@@ -149,10 +149,12 @@ describe("making plans", () => {
     expect(leftOut).toContainEqual({ id: "mini-golf", why: "place" });
   });
 
-  it("tells a search that failed from one that found nothing", () => {
+  it("tells a search that failed, or has to wait, from one that found nothing", () => {
     const draft = draftPlans(input());
-    const { leftOut } = finishPlans(draft, pretendToSearch(draft, ["mini-golf"]), ["mini-golf"]);
-    expect(leftOut).toContainEqual({ id: "mini-golf", why: "failed" });
+    for (const why of ["failed", "limit"] as const) {
+      const { leftOut } = finishPlans(draft, pretendToSearch(draft, ["mini-golf"]), { "mini-golf": why });
+      expect(leftOut).toContainEqual({ id: "mini-golf", why });
+    }
   });
 });
 
@@ -299,7 +301,30 @@ describe("the sky", () => {
       input({ offered: [SAT_EVENING], asker: { picks: ["sunset"] }, asked: { picks: ["sunset", "ramen"] } }),
     );
     expect(plans.flatMap(ids)).not.toContain("sunset");
-    expect(leftOut).toContainEqual({ id: "sunset", why: "time" });
+    expect(leftOut).toContainEqual({ id: "sunset", why: "dark" });
+  });
+
+  it("says when it's too dark for an idea, or still too light", () => {
+    const why = (time: TimeKey, id: string) =>
+      plansFor(input({ offered: [time], asker: { picks: ["ramen"] }, asked: { picks: ["ramen", id] } })).leftOut.find(
+        (left) => left.id === id,
+      )?.why;
+    expect(why(SAT_EVENING, "picnic")).toBe("dark");
+    expect(why("2027-06-19/evening", "picnic")).toBeUndefined();
+    expect(why("2027-06-19/evening", "outdoor-movie")).toBe("light");
+    // After dinner it's dark enough.
+    expect(why("2027-06-19/evening", "bonfire")).toBeUndefined();
+    expect(why(SAT_EVENING, "farmers-market")).toBe("dark");
+    expect(why(SAT_EVENING, "brunch")).toBe("time");
+    expect(why("2027-06-19/evening", "christmas-lights")).toBe("season");
+  });
+
+  it("only has them up for the sunrise on a morning", () => {
+    const picks = ["sunrise", "ramen"];
+    const { plans, leftOut } = plansFor(input({ offered: [SAT_EVENING], asker: { picks }, asked: { picks } }));
+    expect(plans.length).toBeGreaterThan(0);
+    for (const plan of plans) expect(plan.start).toBeGreaterThanOrEqual(17 * 60);
+    expect(leftOut).toContainEqual({ id: "sunrise", why: "time" });
   });
 });
 
@@ -424,6 +449,28 @@ describe("changing a plan", () => {
     const changed = startPlanAt(swapPlace(dropStop(plans[0], 1, given), 0, plans[0].stops[0].others[1].id, given), plans[0].start + 15, given);
     expect(applyChoice(plans, toChoice(changed), given)).toEqual(changed);
     expect(applyChoice(plans, toChoice(plans[1]), given)).toEqual(plans[1]);
+  });
+
+  it("comes back the same whatever they do to it, and in whatever order", () => {
+    let seed = 7;
+    const pick = (below: number) => (seed = (seed * 48271) % 2147483647) % below;
+    for (const original of plansFor(given).plans) {
+      for (let round = 0; round < 40; round += 1) {
+        let changed = original;
+        for (let step = 0; step < 6; step += 1) {
+          const at = pick(changed.stops.length);
+          const { others } = changed.stops[at];
+          const start = changed.start + (pick(2) ? 15 : -15);
+          const what = pick(5);
+          if (what === 0) changed = dropStop(changed, at, given);
+          else if (what < 3 && others.length > 0) changed = swapPlace(changed, at, others[pick(others.length)].id, given);
+          else if (canStartAt(changed, start)) changed = startPlanAt(changed, start, given);
+        }
+        const again = applyChoice([original], toChoice(changed), given);
+        expect(again && toChoice(again)).toEqual(toChoice(changed));
+        expect(again?.end).toBe(changed.end);
+      }
+    }
   });
 
   it("refuses a change that was never on offer", () => {

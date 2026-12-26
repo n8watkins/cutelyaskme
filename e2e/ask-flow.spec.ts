@@ -92,6 +92,21 @@ test.describe("the demo", () => {
     await best.click();
     await expect(yours.getByText("You both picked ramen")).toBeVisible();
     await expectNothingWide(page);
+    // What they change on it is still there after a look at another one, until they undo it.
+    const times = yours.locator("p[aria-live]").filter({ hasText: "to about" });
+    const back = yours.getByRole("button", { name: "Back" });
+    const planned = await times.innerText();
+    await yours.getByRole("button", { name: "Later" }).click();
+    await expect(times).not.toHaveText(planned, { useInnerText: true });
+    const changed = await times.innerText();
+    await back.click();
+    await yours.locator("button.ticket").nth(1).click();
+    await expect(times).toBeVisible();
+    await back.click();
+    await best.click();
+    await expect(times).toHaveText(changed, { useInnerText: true });
+    await yours.getByRole("button", { name: "Undo my changes" }).click();
+    await expect(times).toHaveText(planned, { useInnerText: true });
     await yours.getByRole("button", { name: "Make it a date" }).click();
     await expect(yours.getByRole("heading", { name: "It's a date!" })).toBeVisible();
     await yours.getByRole("button", { name: "Tell Sam" }).click();
@@ -101,6 +116,20 @@ test.describe("the demo", () => {
     await expect(theirs.getByRole("heading", { name: "It's a date!" })).toBeVisible();
     await expect(theirs.getByText("Karaoke", { exact: true })).toBeVisible();
     expect(errors).toEqual([]);
+  });
+
+  test("goes back a screen with the phone's own back button, and then leaves", async ({ page }) => {
+    test.skip(page.viewportSize()!.width >= 1024, "A computer shows both phones, so there back just leaves.");
+    await page.goto("/ask");
+    await page.goto("/demo");
+    const yours = page.getByRole("region", { name: "Your phone" });
+    await next(yours);
+    await expect(yours.getByRole("heading", { name: "When are you free?" })).toBeVisible();
+    await page.goBack();
+    await expect(yours.getByLabel(/^To/)).toHaveValue("Sam");
+    await expect(page).toHaveURL(/\/demo$/);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/ask$/);
   });
 });
 
@@ -225,6 +254,35 @@ test.describe("answering an ask", () => {
     await page.reload();
     await expect(page.getByRole("heading", { name: "Sent to Alex" })).toBeVisible();
     expect(errors).toEqual([]);
+  });
+
+  test("goes back one screen at a time, also after a reload, and not at all once it's sent", async ({ page }) => {
+    const ask = await anAsk();
+    const title = (name: string) => expect(page.getByRole("heading", { name })).toBeVisible();
+    await page.goto("/ask");
+    await page.goto(ask.path);
+    await page.getByRole("button", { name: "Yes!" }).click();
+    await pick(page, "Ramen");
+    await next(page);
+    await title("Which of these work?");
+    await page.reload();
+    await page.getByRole("button", { name: "Back" }).click();
+    await title("What sounds fun?");
+    await page.goBack();
+    await expect(page.getByRole("button", { name: "Yes!" })).toBeVisible();
+    await page.goForward();
+    await title("What sounds fun?");
+    await next(page);
+    await page.getByRole("button", { name: /Evening/ }).click();
+    await next(page);
+    await comeFrom(page, "silver", "Silver Lake");
+    await next(page);
+    await page.getByRole("button", { name: "Send it back to Alex" }).click();
+    await title("Sent to Alex");
+    // It went back to where they opened the link, so there's nothing of this left to go back to.
+    await expect(page).toHaveURL(new RegExp(`${ask.path}#card$`));
+    await page.goBack();
+    await expect(page).toHaveURL(/\/ask$/);
   });
 
   test("starts the next screen at the top", async ({ page }) => {

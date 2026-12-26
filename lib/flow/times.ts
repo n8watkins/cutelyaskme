@@ -26,6 +26,14 @@ export const PARTS: readonly PartOfDay[] = [
   { id: "night", name: "Late", word: "night", from: 21 * 60, to: 24 * 60, best: 21 * 60, over: 25 * 60 },
 ];
 
+/** Time to get ready and get going, for a date that's today. */
+export const HEADS_UP_MINUTES = 60;
+
+/** The last minute a date in this part of the day can start. */
+export function lastStart(part: Part): number {
+  return getPart(part).to - 30;
+}
+
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function getPart(part: Part): PartOfDay {
@@ -71,6 +79,19 @@ export function daysFrom(today: string, count: number): string[] {
   return Array.from({ length: count }, (_, index) => addDays(today, index));
 }
 
+/** How many days to put on the screen: whole weeks, and enough of them to see every time that's stamped. */
+export function daysToShow(stamped: readonly TimeKey[], today: string, least: number): number {
+  const needed = stamped.map((key) => daysBetween(today, splitTime(key).date) + 1);
+  return Math.max(least, Math.ceil(Math.max(0, ...needed) / 7) * 7);
+}
+
+/** Whether the part of the day after this one is free too, so a date can run on. */
+export function isFreeAfter(time: TimeKey, times: readonly TimeKey[]): boolean {
+  const { date, part } = splitTime(time);
+  const next = PARTS[PARTS.findIndex(({ id }) => id === part) + 1];
+  return !!next && times.includes(timeKey(date, next.id));
+}
+
 /** 0 is Sunday. */
 export function weekday(date: string): number {
   return utc(date).getUTCDay();
@@ -108,11 +129,11 @@ export function sortTimes(keys: readonly TimeKey[]): TimeKey[] {
   return [...keys].sort((a, b) => order(a).localeCompare(order(b)));
 }
 
-/** True while there is still enough of that part of the day left to start in. */
+/** True while a date can still start in that part of the day. */
 export function isAhead(key: TimeKey, today: string, minuteNow: number): boolean {
   const { date, part } = splitTime(key);
   if (date !== today) return date > today;
-  return minuteNow <= getPart(part).to - 60;
+  return minuteNow + HEADS_UP_MINUTES <= lastStart(part);
 }
 
 /** Which part a minute falls in. Past midnight still counts as the night before. */

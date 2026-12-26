@@ -1,12 +1,12 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { daysFrom, isAhead, sortTimes } from "@/lib/flow/times";
+import { daysFrom, daysToShow, isAhead, sortTimes } from "@/lib/flow/times";
 import type { Ask } from "@/lib/flow/types";
 import { formatName } from "@/lib/planner-copy";
 import { EMPTY, askFrom, lookOf, readAskDraft, type AskDraft } from "./ask-draft";
 import { AskCard, AskForm } from "./AskCard";
-import { useDraft, useNow, useSteps, type Now } from "./hooks";
+import { useDraft, useNow, useSteps, useTrouble, type Now } from "./hooks";
 import { Icon, type IconName } from "./icons";
 import { LookPicker } from "./LookPicker";
 import { TimeGrid } from "./TimeGrid";
@@ -40,23 +40,26 @@ export function NewAsk({
 }) {
   const now = useNow(timeZone, guess);
   const [draft, setDraft] = useDraft(draftKey, start, readAskDraft);
-  const { step: wanted, go, back } = useSteps(STEPS, inAddress);
-  const [weeks, setWeeks] = useState(1);
-  const [trouble, setTrouble] = useState<string | null>(null);
+  const [asked, setAsked] = useState(1);
   const [busy, setBusy] = useState(false);
   const toField = useRef<HTMLInputElement>(null);
   const fromField = useRef<HTMLInputElement>(null);
-
-  const change = (part: Partial<AskDraft>) => {
-    setTrouble(null);
-    setDraft((latest) => ({ ...latest, ...part }));
-  };
+  const grid = useRef<HTMLDivElement>(null);
   const look = lookOf(draft, now.today);
   const to = formatName(draft.to);
   const from = formatName(draft.from);
   const named = draft.to.trim() !== "" && draft.from.trim() !== "";
   const times = draft.times.filter((time) => isAhead(time, now.today, now.minute));
-  const step = !named ? "card" : wanted === "send" && times.length === 0 ? "times" : wanted;
+  const { step, go, back } = useSteps(STEPS, {
+    inAddress,
+    draftKey,
+    fits: (wanted) => (!named ? "card" : wanted === "send" && times.length === 0 ? "times" : wanted),
+  });
+  const [trouble, setTrouble] = useTrouble(step);
+  const change = (part: Partial<AskDraft>) => {
+    setTrouble(null);
+    setDraft((latest) => ({ ...latest, ...part, id: undefined }));
+  };
 
   if (step === "card") {
     const next = () => {
@@ -99,6 +102,15 @@ export function NewAsk({
       if (times.length > 0) return go("send");
       setTrouble("Stamp at least one time you could do.");
     };
+    const weeks = daysToShow(times, now.today, asked * 7) / 7;
+    const showMore = () => {
+      setAsked(weeks + 1);
+      // The button can be gone by then, so go on from the first of the new days.
+      requestAnimationFrame(() => {
+        const days = grid.current?.querySelectorAll('[role="group"]');
+        days?.[weeks * 7]?.querySelector("button")?.focus({ preventScroll: true });
+      });
+    };
     return (
       <Desk look={look}>
         <Screen
@@ -116,14 +128,16 @@ export function NewAsk({
             </>
           }
         >
-          <TimeGrid
-            days={daysFrom(now.today, weeks * 7)}
-            now={now}
-            on={times}
-            onChange={(next) => change({ times: sortTimes(next) })}
-          />
+          <div ref={grid}>
+            <TimeGrid
+              days={daysFrom(now.today, weeks * 7)}
+              now={now}
+              on={times}
+              onChange={(next) => change({ times: sortTimes(next) })}
+            />
+          </div>
           {weeks < 3 ? (
-            <QuietButton className="mt-5" onClick={() => setWeeks(weeks + 1)}>
+            <QuietButton className="mt-5" onClick={showMore}>
               Show the week after
             </QuietButton>
           ) : null}

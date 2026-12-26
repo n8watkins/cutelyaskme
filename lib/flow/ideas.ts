@@ -1,6 +1,6 @@
 import { getActivity, seasonsOn, type Activity } from "../activities";
 import type { Sky } from "./sky";
-import { daysBetween, getPart, partAt, splitTime, timeKey, weekday } from "./times";
+import { daysBetween, getPart, HEADS_UP_MINUTES, isFreeAfter, lastStart, partAt, splitTime, weekday } from "./times";
 import type { From, Hop, LeftOut, Need, TimeKey, Wanted } from "./types";
 
 // Step one of making a plan: which ideas, in what order, starting when. No
@@ -24,8 +24,6 @@ export type IdeaInput = {
 
 /** Until we know the places, every trip between two stops counts as this long. */
 const TYPICAL_HOP = 12;
-/** Time to get ready and get going, for a date that's today. */
-const HEADS_UP_MINUTES = 60;
 const MAX_STOPS = 3;
 /** A theme park is a whole day. Nothing else goes past this. */
 const MAX_MINUTES = 330;
@@ -53,7 +51,7 @@ export function suits(activity: Activity, needs: readonly Need[]): boolean {
   return true;
 }
 
-function inSeason(activity: Activity, date: string): boolean {
+export function inSeason(activity: Activity, date: string): boolean {
   if (!activity.season) return true;
   const now = seasonsOn(date);
   return activity.season.some((season) => now.includes(season));
@@ -77,12 +75,24 @@ function worksAt(activity: Activity, start: number, sky: Sky | null): boolean {
   // The sun decides these, not the clock.
   if (activity.light === "sunset") return !!sky && start <= sky.sunset - 15 && end >= sky.sunset;
   if (activity.light === "sunrise") return !!sky && start <= sky.sunrise - 10 && end >= sky.sunrise + 10;
-  // Half an hour either side of a part of the day is still that part of the day.
-  const parts = [partAt(start), partAt(start + 30), partAt(start - 30)];
+  // Half an hour either side of a part of the day is still that part of the day. Not for
+  // a meal, though: coffee at five is fine, brunch at five isn't.
+  const parts = [partAt(start), partAt(start + 30), partAt(activity.slot === "meal" ? start : start - 30)];
   if (!parts.some((part) => activity.parts.includes(part))) return false;
   if (activity.light === "day") return !sky || (start >= sky.sunrise && end <= sky.sunset + 10);
   if (activity.light === "dark") return !sky || start >= sky.dark;
   return true;
+}
+
+/** What the sky is like instead, when an idea needs the sun or the stars and they aren't there at that time. */
+function wrongLight({ light, minutes }: Activity, time: TimeKey, sky: Sky | null): "dark" | "light" | null {
+  if (!light || !sky) return null;
+  const { part } = splitTime(time);
+  const { from } = getPart(part);
+  if (light === "day") return from + minutes > sky.sunset + 10 ? "dark" : null;
+  if (light === "dark") return lastStart(part) < sky.dark ? "light" : null;
+  if (light !== "sunset") return null;
+  return from > sky.sunset - 15 ? "dark" : lastStart(part) + minutes < sky.sunset ? "light" : null;
 }
 
 /** When each stop starts, given when the first one does. */
@@ -118,10 +128,11 @@ export function bestStart(
   const next = { morning: "afternoon", afternoon: "evening", evening: "night", night: "night" } as const;
   const over = freeAfter ? getPart(next[part.id]).over : part.over;
   // Sunrise is the one thing worth getting up for before the morning starts.
-  const early = stops[0]?.activity.light === "sunrise" && sky ? sky.sunrise - 30 : part.from;
+  const isEarly = part.id === "morning" && stops[0]?.activity.light === "sunrise";
+  const early = isEarly && sky ? sky.sunrise - 30 : part.from;
   const from = Math.ceil(Math.max(earliest, Math.min(part.from, early)) / 15) * 15;
   const options: number[] = [];
-  for (let at = from; at <= part.to - 30; at += 15) options.push(at);
+  for (let at = from; at <= lastStart(part.id); at += 15) options.push(at);
   options.sort((a, b) => Math.abs(a - part.best) - Math.abs(b - part.best) || a - b);
   for (const start of options) {
     const { starts, end } = startsFrom(start, stops, hops);
@@ -213,10 +224,7 @@ function orders<T>(items: readonly T[]): T[][] {
 function settle(time: TimeKey, mix: readonly Wanted[], input: IdeaInput): Idea | null {
   const { date, part } = splitTime(time);
   const sky = input.sky(date);
-  const freeAfter =
-    (part === "morning" && input.times.includes(timeKey(date, "afternoon"))) ||
-    (part === "afternoon" && input.times.includes(timeKey(date, "evening"))) ||
-    (part === "evening" && input.times.includes(timeKey(date, "night")));
+  const freeAfter = isFreeAfter(time, input.times);
   const hops = mix.map((_, index): Hop | null => (index ? { minutes: TYPICAL_HOP, by: "drive" } : null));
   let best: Idea | null = null;
   for (const stops of orders(mix)) {
@@ -286,9 +294,13 @@ export function makeIdeas(input: IdeaInput): { ideas: Idea[]; leftOut: LeftOut[]
   const used = new Set(ideas.flatMap((idea) => idea.stops.map((stop) => stop.activity.id)));
   for (const { activity } of usable) {
     if (used.has(activity.id)) continue;
-    const possible = all.some((idea) => idea.stops.some((stop) => stop.activity.id === activity.id));
-    const wrongSeason = input.times.every((time) => !inSeason(activity, splitTime(time).date));
-    leftOut.push({ id: activity.id, why: possible ? "room" : wrongSeason ? "season" : "time" });
+    if (all.some((idea) => idea.stops.some((stop) => stop.activity.id === activity.id))) {
+      leftOut.push({ id: activity.id, why: "room" });
+      continue;
+    }
+    const inTime = input.times.filter((time) => inSeason(activity, splitTime(time).date));
+    const [light] = inTime.flatMap((time) => wrongLight(activity, time, input.sky(splitTime(time).date)) ?? []);
+    leftOut.push({ id: activity.id, why: inTime.length === 0 ? "season" : (light ?? "time") });
   }
   return { ideas, leftOut };
 }

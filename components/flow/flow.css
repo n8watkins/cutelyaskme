@@ -177,11 +177,53 @@
   background-size: 60px 60px;
 }
 
+/* --- A screen: a bar, the question, what to do and the button. On a phone on its
+   side, or in the demo on a small one, all of that moves closer together, so what
+   there is to tap still shows. */
+
+.flow {
+  --title: 2.15rem;
+  --bar: 4rem;
+  --gap: 1.25rem;
+  --foot: 0.75rem;
+}
+
+@media (max-height: 30rem) {
+  .flow {
+    --title: 1.6rem;
+    --bar: 3.25rem;
+    --gap: 0.6rem;
+    --foot: 0.5rem;
+  }
+}
+
+@container phone (max-height: 30rem) {
+  .flow {
+    --title: 1.6rem;
+    --bar: 3.25rem;
+    --gap: 0.6rem;
+    --foot: 0.5rem;
+  }
+}
+
+.flow-head {
+  height: var(--bar);
+}
+
+.flow-body {
+  margin-top: var(--gap);
+}
+
+.flow-foot {
+  padding-top: var(--foot);
+  padding-bottom: max(var(--foot) * 1.5, env(safe-area-inset-bottom));
+}
+
 /* --- Type. The question on every screen is the loudest thing on it. */
 
 .flow-title {
   font-family: var(--font-bagel), var(--font-nunito), sans-serif;
-  font-size: 2.15rem;
+  font-size: var(--title);
   font-weight: 400;
   line-height: 1.04;
   text-wrap: balance;
@@ -237,6 +279,7 @@
 }
 
 .pick[aria-pressed="true"],
+.pick[aria-expanded="true"],
 .pick:has(:checked) {
   background-color: var(--main);
   color: var(--on-main);
@@ -585,6 +628,10 @@
   --screen: 100%;
   background-color: #ffffff;
   color: var(--color-ink);
+}
+
+.phone-screen {
+  container: phone / size;
 }
 
 .texts {

@@ -21,7 +21,7 @@ export default async function YourAskPage({ params }: { params: Promise<{ id: st
 
   return (
     <FlowPage>
-      <LiveAskerSide view={askerView(saved)} guess={nowIn(saved.ask.timezone)} />
+      <LiveAskerSide view={askerView(saved, new Date())} guess={nowIn(saved.ask.timezone)} />
     </FlowPage>
   );
 }

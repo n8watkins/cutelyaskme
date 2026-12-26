@@ -13,6 +13,29 @@ describe("the sticker sheet", () => {
     expect(ideasFor([])).toEqual([]);
   });
 
+  it("goes by the sun", () => {
+    const on = (...times: Parameters<typeof ideasFor>[0]) => names(ideasFor(times));
+    const january = on("2027-01-09/evening");
+    for (const id of ["picnic", "tennis", "sunset", "sunrise"]) expect(january, id).not.toContain(id);
+    expect(on("2027-01-09/afternoon")).toContain("sunset");
+    const june = on("2027-06-19/evening");
+    for (const id of ["picnic", "tennis", "sunset"]) expect(june, id).toContain(id);
+    expect(june).not.toContain("bonfire");
+    expect(january).toContain("bonfire");
+    expect(on("2027-01-09/morning")).toContain("sunrise");
+  });
+
+  it("has plenty for any one time, all year", () => {
+    for (let month = 1; month <= 12; month += 1) {
+      for (const part of ["morning", "afternoon", "evening", "night"] as const) {
+        const time = `2027-${String(month).padStart(2, "0")}-12/${part}` as const;
+        const ideas = ideasFor([time]);
+        expect(ideas.length, time).toBeGreaterThanOrEqual(40);
+        expect(ideasIn(ideas, "mix").length, time).toBeGreaterThanOrEqual(7);
+      }
+    }
+  });
+
   it("starts with what's in season", () => {
     const december = ideasIn(ideasFor(["2026-12-19/evening", "2026-12-20/afternoon"]), "mix");
     expect(december.slice(0, 3).every((idea) => idea.season?.includes("christmas"))).toBe(true);

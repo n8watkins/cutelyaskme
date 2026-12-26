@@ -6,7 +6,7 @@ import type { Venue } from "../venues";
 import { bestStart, makeIdeas, soonest, wantedBy, type Idea } from "./ideas";
 import { choosePlaces, detour, hopsOf, isOpen, middleOf, rankPlaces, searchMiles, tripTo, type Side } from "./places";
 import { skyOver, type Sky } from "./sky";
-import { dayName, getPart, isAhead, sharedTimes, splitTime, timeKey } from "./times";
+import { dayName, getPart, isAhead, isFreeAfter, lastStart, sharedTimes, splitTime } from "./times";
 import type { Answer, AskerHalf, LeftOut, Need, Place, Plan, PlanStop, Reason, TimeKey, Wanted } from "./types";
 
 // Turns two people's answers into up to three dates. In two steps, because
@@ -40,6 +40,9 @@ export type Search = {
   near: LatLng;
   miles: number;
 };
+
+/** Ideas whose places couldn't be looked up: just now, or not anymore today. */
+export type Missed = Record<string, "failed" | "limit">;
 
 export type Draft = { input: PlanInput; ideas: Idea[]; searches: Search[]; leftOut: LeftOut[] };
 
@@ -104,8 +107,7 @@ function worth(stop: Wanted, stops: readonly Wanted[]): number {
 export function finishPlans(
   draft: Draft,
   places: Readonly<Record<string, readonly Venue[] | undefined>>,
-  /** Ideas whose places couldn't be looked up just now. */
-  failed: readonly string[] = [],
+  missed: Readonly<Missed> = {},
 ): { plans: Plan[]; leftOut: LeftOut[] } {
   const { input } = draft;
   const asker = sideOf(input.asker);
@@ -132,7 +134,7 @@ export function finishPlans(
       stops = stops.filter((stop) => stop.activity.id !== id);
     };
     for (const { activity } of idea.stops) {
-      if (choices.get(activity.id)?.length === 0) drop(activity.id, failed.includes(activity.id) ? "failed" : "place");
+      if (choices.get(activity.id)?.length === 0) drop(activity.id, missed[activity.id] ?? "place");
     }
 
     let plan: Omit<Plan, "id">;
@@ -206,17 +208,12 @@ function lay(
   fallback: number,
   { startAt, earliest = 0 }: { startAt?: number; earliest?: number } = {},
 ): Omit<Plan, "id"> {
-  const { date, part } = splitTime(time);
+  const { date } = splitTime(time);
   const hops = hopsOf(stops.map((stop) => stop.place));
   const wanted = stops.map((stop) => ({ activity: getActivity(stop.id)!, from: stop.from }));
   const both = sharedTimes(input.asker.times, input.asked.times);
-  const next = { morning: "afternoon", afternoon: "evening", evening: "night", night: null } as const;
-  const after = next[part];
   const today = sky(date);
-  const start =
-    startAt ??
-    bestStart(time, wanted, hops, today, !!after && both.includes(timeKey(date, after)), earliest) ??
-    fallback;
+  const start = startAt ?? bestStart(time, wanted, hops, today, isFreeAfter(time, both), earliest) ?? fallback;
 
   let at = start;
   const laid = stops.map((stop, index): PlanStop => {
@@ -333,8 +330,8 @@ export function startPlanAt(plan: Plan, start: number, input: PlanSetting): Plan
 
 /** Whether a start is still inside the part of the day they both agreed on. */
 export function canStartAt(plan: Plan, start: number): boolean {
-  const part = getPart(splitTime(plan.time).part);
-  return start >= Math.min(part.from, plan.start) && start <= part.to - 30;
+  const { part } = splitTime(plan.time);
+  return start >= Math.min(getPart(part).from, plan.start) && start <= lastStart(part);
 }
 
 /** The same plan with another place for one stop. The old one stays on offer. */

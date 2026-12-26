@@ -1,24 +1,31 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
 import type { Activity } from "@/lib/activities";
-import { ideasIn, searchIdeas, tabsFor, type SheetTab } from "@/lib/flow/sheet";
+import { ideasFor, ideasIn, searchIdeas, tabsFor, type SheetTab } from "@/lib/flow/sheet";
+import type { TimeKey } from "@/lib/flow/types";
 import type { LookId } from "@/lib/looks";
 import { Icon } from "./icons";
 import { Sticker } from "./Sticker";
 
 /** The sheet of stickers to pick ideas from. Peel one off and it lands in the tray. */
 export function IdeaSheet({
-  ideas,
+  times,
   picks,
   onToggle,
   look,
+  nothing,
 }: {
-  ideas: readonly Activity[];
+  /** Only ideas that could happen at one of these. */
+  times: readonly TimeKey[];
   picks: readonly string[];
   onToggle: (id: string) => void;
   look: LookId;
+  /** What to say when a search finds nothing. */
+  nothing: string;
 }) {
+  const key = times.join();
+  const ideas = useMemo(() => ideasFor(key.split(",") as TimeKey[]), [key]);
   const [tab, setTab] = useState<SheetTab>("mix");
   const [typed, setTyped] = useState("");
   const searchId = useId();
@@ -68,7 +75,7 @@ export function IdeaSheet({
       </p>
       {searching && shown.length === 0 ? (
         <p className="paper mt-5 rounded-lg px-4 py-4 font-bold leading-snug">
-          Nothing called that at the times on the card. Try another word, or put it in your note at the end.
+          {nothing}
         </p>
       ) : null}
       <ul className="mt-3 grid grid-cols-3 gap-x-3 gap-y-5">

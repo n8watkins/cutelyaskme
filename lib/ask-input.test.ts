@@ -90,6 +90,14 @@ describe("parseNewAsk", () => {
     expect(parse({}, null)).toBeNull();
   });
 
+  it("takes the card's own id, when it's one a browser makes", () => {
+    const withId = (id: unknown) => parseNewAsk({ ask, timeZone: "America/Los_Angeles", id }, NOW);
+    const id = crypto.randomUUID();
+    expect(withId(id)?.id).toBe(id);
+    expect(withId(undefined)).not.toBeNull();
+    for (const bad of ["", "plan-1", id.toUpperCase(), `${id}0`, 7, null]) expect(withId(bad), String(bad)).toBeNull();
+  });
+
   it("goes by the day it is in their time zone", () => {
     const newYearsEve = { times: ["2026-12-31/night"] };
     expect(parse(newYearsEve)).not.toBeNull();

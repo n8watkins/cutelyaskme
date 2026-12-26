@@ -11,7 +11,7 @@ import {
   scheduleNotificationDelivery,
 } from "@/lib/notification-queue";
 import { dateKeyInTimeZone } from "@/lib/plan-time";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { rateLimit } from "@/lib/rate-limit";
 
 const HOUR = 60 * 60 * 1000;
 // One reply takes one request. The rest is room for a bad connection, and for a
@@ -26,14 +26,15 @@ const unreadable = () =>
   );
 const tooManyTries = () =>
   NextResponse.json({ message: "That's a lot of tries. Give it an hour, then try again." }, { status: 429 });
+const notSaved = (status: number) =>
+  NextResponse.json({ message: "We couldn't save that just now. Try again in a moment." }, { status });
 const alreadyAnswered = () =>
   NextResponse.json({ message: "This ask already has an answer." }, { status: 409 });
 
 // The link is the key: whoever has it may answer, with or without an account.
 export async function POST(request: NextRequest) {
-  if (!(await checkRateLimit(`ask-reply-caller:${callerCode(request.headers)}`, TRIES_PER_CALLER, HOUR))) {
-    return tooManyTries();
-  }
+  const byCaller = await rateLimit(`ask-reply-caller:${callerCode(request.headers)}`, TRIES_PER_CALLER, HOUR);
+  if (byCaller !== "allowed") return byCaller === "unknown" ? notSaved(503) : tooManyTries();
 
   const body = await readBody(request);
   const token = parseToken(body);
@@ -53,7 +54,8 @@ export async function POST(request: NextRequest) {
   if (askState(saved) !== "waiting") return alreadyAnswered();
 
   const id = saved.invite.id;
-  if (!(await checkRateLimit(`ask-reply:${id}`, TRIES_PER_ASK, HOUR))) return tooManyTries();
+  const byAsk = await rateLimit(`ask-reply:${id}`, TRIES_PER_ASK, HOUR);
+  if (byAsk !== "allowed") return byAsk === "unknown" ? notSaved(503) : tooManyTries();
 
   const reply = parseReply(body, dateKeyInTimeZone(new Date(), saved.ask.timezone)!);
   if (!reply) return unreadable();
@@ -67,7 +69,7 @@ export async function POST(request: NextRequest) {
       route: "/api/asks/reply",
       error: databaseErrorSummary(error),
     });
-    return NextResponse.json({ message: "We couldn't save that just now. Try again in a moment." }, { status: 500 });
+    return notSaved(500);
   }
 
   const kind = "answer" in reply ? "ask_answered" : "ask_declined";

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { findAreas, isAroundLosAngeles, type Area } from "@/lib/areas";
 import { REACHES, type Reach } from "@/lib/flow/types";
 import { REACH_NAMES } from "@/lib/flow/words";
@@ -13,6 +13,14 @@ export type AreaSearch = (query: { typed: string } | LatLng) => Promise<Area[]>;
 
 const messageOf = (error: unknown) =>
   error instanceof Error ? error.message : "That didn't work. Try again in a moment.";
+
+function whereTheyAre(): Promise<GeolocationPosition> {
+  return new Promise<GeolocationPosition>((found, lost) =>
+    navigator.geolocation.getCurrentPosition(found, lost, { maximumAge: 600_000, timeout: 10_000 }),
+  ).catch(() => {
+    throw new Error("Your phone didn't share where you are. Typing it works too.");
+  });
+}
 
 /** Which part of town someone is coming from. A neighborhood is as precise as it gets. */
 export function AreaPicker({
@@ -30,10 +38,21 @@ export function AreaPicker({
   locate?: (point: LatLng) => Promise<Area | null>;
 }) {
   const id = useId();
+  const picker = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const changer = useRef<HTMLButtonElement>(null);
+  /** Goes up with every letter and every choice. What was looked up before that doesn't count anymore. */
+  const latest = useRef(0);
+  useEffect(
+    () => () => {
+      latest.current += 1;
+    },
+    [],
+  );
   const [typed, setTyped] = useState("");
   const [looking, setLooking] = useState<string | null>(null);
-  const [lookedUp, setLookedUp] = useState<{ typed: string; areas: Area[] } | null>(null);
+  /** What came back, by what they had typed. */
+  const [lookedUp, setLookedUp] = useState<ReadonlyMap<string, Area[]>>(new Map());
   const [locating, setLocating] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
@@ -41,15 +60,15 @@ export function AreaPicker({
     const [name, ...city] = value.label.split(", ");
     const around = isAroundLosAngeles(value) ? "Los Angeles area" : city.join(", ");
     return (
-      <div className="paper flex min-h-14 items-center gap-3 rounded-lg py-2 pl-4 pr-2">
+      <div className="paper flex min-h-14 flex-wrap items-center gap-3 rounded-lg py-2 pl-4 pr-2">
         <Icon name="pin" className="h-6 w-6 text-[var(--main)]" />
-        <span className="min-w-0 flex-1">
+        <span className="min-w-0 flex-[1_1_5rem] break-words">
           <span className="sr-only">{label}: </span>
-          <span className="block truncate text-lg font-black leading-tight">{name}</span>
-          {around ? <span className="block truncate text-sm font-bold text-[var(--faint)]">{around}</span> : null}
+          <span className="block text-lg font-black leading-tight">{name}</span>
+          {around ? <span className="block text-sm font-bold text-[var(--faint)]">{around}</span> : null}
         </span>
         <Pick
-          on={false}
+          ref={changer}
           onClick={() => {
             onChange(null);
             requestAnimationFrame(() => input.current?.focus());
@@ -66,52 +85,58 @@ export function AreaPicker({
   // behind `search` doesn't allow that, so anywhere else is looked up when they say
   // so. That's always on offer: there's a Fairfax and a Glendale in other states too.
   const near = findAreas(words);
-  const answer = lookedUp?.typed === words ? lookedUp.areas : null;
+  const answer = lookedUp.get(words);
   const elsewhere = answer?.filter((area) => near.every((known) => haversineMiles(known, area) > 3)) ?? [];
   const enough = words.length >= 3;
   const canLookUp = search && enough && !answer;
   const nothing = enough && !canLookUp && elsewhere.length === 0 && (answer || near.length === 0);
 
   const choose = (area: Area) => {
+    latest.current += 1;
+    // This button goes away. Their place on the page only moves along if they were still in here.
+    const at = document.activeElement;
+    const isHere = at === document.body || picker.current?.contains(at);
     setTyped("");
     setNote(null);
     onChange(area);
+    if (isHere) requestAnimationFrame(() => changer.current?.focus());
+  };
+  /** Says later on whether they've done something else since. */
+  const begin = () => {
+    const mine = (latest.current += 1);
+    setNote(null);
+    return () => latest.current === mine;
   };
   const lookUp = async () => {
     if (!search || looking === words) return;
+    const isLatest = begin();
     setLooking(words);
-    setNote(null);
     try {
-      setLookedUp({ typed: words, areas: await search({ typed: words }) });
+      const areas = await search({ typed: words });
+      setLookedUp((now) => new Map(now).set(words, areas));
     } catch (error) {
-      setNote(messageOf(error));
+      if (isLatest()) setNote(messageOf(error));
     }
-    setLooking(null);
+    setLooking((now) => (now === words ? null : now));
   };
-  const locateMe = (whereabouts: (point: LatLng) => Promise<Area | null>) => {
+  const locateMe = async (whereabouts: (point: LatLng) => Promise<Area | null>) => {
+    const isLatest = begin();
     setLocating(true);
-    setNote(null);
-    navigator.geolocation.getCurrentPosition(
-      async ({ coords }) => {
-        try {
-          const area = await whereabouts({ lat: coords.latitude, lng: coords.longitude });
-          if (area) choose(area);
-          else setNote("We don't have a name for around there. Typing it works too.");
-        } catch (error) {
-          setNote(messageOf(error));
-        }
-        setLocating(false);
-      },
-      () => {
-        setNote("Your phone didn't share where you are. Typing it works too.");
-        setLocating(false);
-      },
-      { maximumAge: 600_000, timeout: 10_000 },
-    );
+    try {
+      const { coords } = await whereTheyAre();
+      const area = isLatest() ? await whereabouts({ lat: coords.latitude, lng: coords.longitude }) : null;
+      if (isLatest()) {
+        if (area) choose(area);
+        else setNote("We don't have a name for around there. Typing it works too.");
+      }
+    } catch (error) {
+      if (isLatest()) setNote(messageOf(error));
+    }
+    setLocating(false);
   };
 
   return (
-    <div>
+    <div ref={picker}>
       <div className="relative">
         <label htmlFor={id} className="sr-only">
           {label}
@@ -122,6 +147,7 @@ export function AreaPicker({
           id={id}
           value={typed}
           onChange={(event) => {
+            latest.current += 1;
             setTyped(event.target.value);
             setNote(null);
           }}
@@ -150,11 +176,11 @@ export function AreaPicker({
           </QuietButton>
         </div>
       ) : canLookUp ? (
-        <Pick on={false} className="mt-4 max-w-full" disabled={looking === words} onClick={lookUp}>
+        <Pick className="mt-4 max-w-full" disabled={looking === words} onClick={lookUp}>
           <span className="truncate">{looking === words ? "Looking it up" : `Look up ${words}`}</span>
         </Pick>
       ) : !words && locate ? (
-        <Pick on={false} className="mt-4" disabled={locating} onClick={() => locateMe(locate)}>
+        <Pick className="mt-4" disabled={locating} onClick={() => locateMe(locate)}>
           <Icon name="here" className="h-5 w-5" />
           {locating ? "Finding you" : "Use where I am"}
         </Pick>
@@ -178,7 +204,7 @@ function Names({ title, areas, onPick }: { title: string | null; areas: Area[]; 
       <ul className="flex flex-wrap gap-3">
         {areas.map((area) => (
           <li key={`${area.label}${area.lat}`}>
-            <Pick on={false} onClick={() => onPick(area)}>
+            <Pick onClick={() => onPick(area)}>
               {area.label}
             </Pick>
           </li>

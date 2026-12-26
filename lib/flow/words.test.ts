@@ -18,6 +18,15 @@ describe("saying it", () => {
     );
   });
 
+  it("tells two days with the same name apart", () => {
+    expect(timesText(["2027-01-02/evening", "2027-01-09/evening"])).toBe(
+      "Saturday evening (Jan 2) and Saturday evening (Jan 9)",
+    );
+    expect(timesText(["2027-01-02/afternoon", "2027-01-02/evening", "2027-01-09/evening"])).toBe(
+      "Saturday afternoon and evening (Jan 2), and Saturday evening (Jan 9)",
+    );
+  });
+
   it("only starts a sentence with a capital", () => {
     expect(stopNames([{ id: "ramen" }, { id: "mini-golf" }, { id: "ice-cream" }])).toBe("Ramen, mini golf and ice cream");
     expect(ideaInText("korean-bbq")).toBe("Korean BBQ");

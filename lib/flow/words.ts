@@ -1,7 +1,7 @@
 import { getActivity } from "../activities";
 import { formatTime } from "../datetime";
 import { isOpen } from "./places";
-import { dayName, getPart, splitTime } from "./times";
+import { dayName, getPart, monthDay, splitTime } from "./times";
 import type { LeftOut, Need, Plan, PlanStop, Reach, Reason, TimeKey, Trip } from "./types";
 
 // How the flow says things, in one place, so both phones use the same words.
@@ -51,12 +51,16 @@ export function clock(minute: number): string {
   return formatTime(minute);
 }
 
-/** "Saturday afternoon and evening, and Sunday morning". A long list ends in "and more". */
+/**
+ * "Saturday afternoon and evening, and Sunday morning". A long list ends in "and more",
+ * and two Saturdays get their dates.
+ */
 export function timesText(times: readonly TimeKey[]): string {
   const days = [...new Set(times.map((time) => splitTime(time).date))];
+  const alike = days.length > 1 && dayName(days[0]) === dayName(days[1]);
   const said = days.slice(0, 2).map((day) => {
     const parts = times.filter((time) => splitTime(time).date === day).map((time) => getPart(splitTime(time).part).word);
-    return `${dayName(day)} ${list(parts)}`;
+    return `${dayName(day)} ${list(parts)}${alike ? ` (${monthDay(day)})` : ""}`;
   });
   if (days.length > 2) return `${said.join(", ")}, and more`;
   return said.length === 2 && said[0].includes(" and ") ? said.join(", and ") : list(said);
@@ -103,6 +107,10 @@ export function leftOutText(why: LeftOut["why"], them: string): string {
       return "doesn't work at the times you share";
     case "season":
       return "out of season on those days";
+    case "dark":
+      return "it's dark by then";
+    case "light":
+      return "it's still light then";
     case "needs":
       return `doesn't fit what ${them} asked for`;
     case "place":
@@ -111,6 +119,8 @@ export function leftOutText(why: LeftOut["why"], them: string): string {
       return "every place we found is closed then";
     case "failed":
       return "we couldn't look up places just now";
+    case "limit":
+      return "we can't look up more places until tomorrow";
     case "far":
       return "too far from the rest";
     case "room":

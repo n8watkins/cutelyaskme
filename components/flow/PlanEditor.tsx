@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { isOpen } from "@/lib/flow/places";
 import { canStartAt, costUpTo, dropStop, startPlanAt, swapPlace, type PlanSetting } from "@/lib/flow/plan";
 import { dayName, monthDay, splitTime } from "@/lib/flow/times";
@@ -12,7 +12,7 @@ import { PRICE_LABELS } from "@/lib/venues";
 import { Icon } from "./icons";
 import { Middle } from "./Middle";
 import { Sticker } from "./Sticker";
-import { Pick, Radio } from "./ui";
+import { focusTitle, Pick, QuietButton, Radio } from "./ui";
 
 const NUDGE = 15;
 
@@ -24,6 +24,7 @@ export function PlanEditor({
   look,
   mode,
   onChange,
+  onUndo,
   onMode,
 }: {
   plan: Plan;
@@ -32,6 +33,8 @@ export function PlanEditor({
   look: LookId;
   mode: DateMode;
   onChange: (plan: Plan) => void;
+  /** Null while it's still the way we made it. */
+  onUndo: (() => void) | null;
   onMode: (mode: DateMode) => void;
 }) {
   const sees = useId();
@@ -51,9 +54,8 @@ export function PlanEditor({
               to about {clock(plan.end)}
             </span>
           </p>
-          <span className="flex gap-2.5">
+          <span className="flex flex-wrap gap-2.5">
             <Pick
-              on={false}
               className="px-3.5"
               disabled={!canStartAt(plan, plan.start - NUDGE)}
               onClick={() => nudge(-NUDGE)}
@@ -61,7 +63,6 @@ export function PlanEditor({
               Earlier
             </Pick>
             <Pick
-              on={false}
               className="px-3.5"
               disabled={!canStartAt(plan, plan.start + NUDGE)}
               onClick={() => nudge(NUDGE)}
@@ -100,6 +101,17 @@ export function PlanEditor({
           </ul>
         </div>
       </div>
+      {onUndo ? (
+        <QuietButton
+          className="mt-4"
+          onClick={(event) => {
+            focusTitle(event.currentTarget);
+            onUndo();
+          }}
+        >
+          Undo my changes
+        </QuietButton>
+      ) : null}
 
       <fieldset className="mt-8">
         <legend className="mb-3 text-xl font-black">What does {them} get to see?</legend>
@@ -145,6 +157,7 @@ function Stop({
   onDrop: (() => void) | null;
 }) {
   const [open, setOpen] = useState(false);
+  const swap = useRef<HTMLButtonElement>(null);
   const { place } = stop;
   const hours = hoursText(stop);
   const others = stop.others.filter((other) => isOpen(other, stop.start, stop.end));
@@ -156,11 +169,11 @@ function Stop({
           {stop.hop.minutes} min {stop.hop.by === "walk" ? "walk" : "drive"}
         </p>
       ) : null}
-      <div className="mb-5 flex gap-3.5">
+      <div className="mb-5 flex flex-wrap gap-x-3.5 gap-y-2">
         <div className="w-[4.6rem] shrink-0">
           <Sticker id={stop.id} look={look} />
         </div>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_9rem] break-words">
           <p className="font-extrabold leading-tight text-[var(--faint)]">{clock(stop.start)}</p>
           <p className="text-lg font-black leading-tight">{ideaName(stop.id)}</p>
           {place ? (
@@ -182,13 +195,19 @@ function Stop({
           {others.length > 0 || onDrop ? (
             <div className="mt-3 flex flex-wrap gap-2.5">
               {others.length > 0 ? (
-                <Pick on={open} aria-expanded={open} className="px-3.5" onClick={() => setOpen(!open)}>
+                <Pick ref={swap} aria-expanded={open} className="px-3.5" onClick={() => setOpen(!open)}>
                   <Icon name="swap" className="h-[1.1rem] w-[1.1rem]" />
                   Swap<span className="sr-only"> the place for {ideaInText(stop.id)}</span>
                 </Pick>
               ) : null}
               {onDrop ? (
-                <Pick on={false} className="px-3.5" onClick={onDrop}>
+                <Pick
+                  className="px-3.5"
+                  onClick={(event) => {
+                    focusTitle(event.currentTarget);
+                    onDrop();
+                  }}
+                >
                   <Icon name="close" className="h-[1.1rem] w-[1.1rem]" />
                   Skip<span className="sr-only"> {ideaInText(stop.id)}</span>
                 </Pick>
@@ -204,6 +223,7 @@ function Stop({
               <button
                 type="button"
                 onClick={() => {
+                  swap.current?.focus();
                   onSwap(other);
                   setOpen(false);
                 }}
