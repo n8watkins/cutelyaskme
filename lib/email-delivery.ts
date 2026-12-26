@@ -17,7 +17,13 @@ import { budgetKey, reserveServiceBudget } from "@/lib/service-budget";
 
 export const EMAIL_FROM = { email: "cutelyaskme@n8builds.dev", name: "Cutely Ask Me" };
 
-export type EmailKind = "invite" | "plan-locked" | "spot-ready" | "date-canceled";
+export type EmailKind =
+  | "invite"
+  | "plan-locked"
+  | "spot-ready"
+  | "date-canceled"
+  | "ask-answered"
+  | "ask-declined";
 
 export type EmailBinding = {
   send(message: {

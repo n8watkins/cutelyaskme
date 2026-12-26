@@ -15,9 +15,10 @@ function staticMapImgHtml(url: string | null, alt: string): string {
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
-function authenticatedPlanUrl(planId: string): string {
+/** A page that needs an account, by way of signing in. */
+function authenticatedUrl(returnTo: string): string {
   const loginUrl = new URL(emailAppUrl(SITE_URL, "login"));
-  loginUrl.searchParams.set("returnTo", `/plan/${planId}`);
+  loginUrl.searchParams.set("returnTo", returnTo);
   return loginUrl.toString();
 }
 
@@ -34,7 +35,7 @@ export async function sendPlanNotificationEmail({
   planId: string;
   deliveryKey?: string;
 }) {
-  const link = authenticatedPlanUrl(planId);
+  const link = authenticatedUrl(`/plan/${planId}`);
   const safeLink = emailUrl(link);
   const safeRecipientName = emailText(recipientName);
   const safeDateLabel = selectedDateLabel ? emailText(selectedDateLabel) : null;
@@ -88,7 +89,7 @@ export async function sendSpotReadyEmail({
   if (inviteToken) {
     rawPlanLink = `${emailAppUrl(SITE_URL, "api", "invites", "redeem")}?token=${encodeURIComponent(inviteToken)}`;
   } else {
-    rawPlanLink = authenticatedPlanUrl(planId);
+    rawPlanLink = authenticatedUrl(`/plan/${planId}`);
   }
   const planLink = emailUrl(rawPlanLink);
   const when = emailText(
@@ -246,6 +247,74 @@ export async function sendInviteEmail({
         </a>
         <p style="color: #c0a0b0; font-size: 13px;">
           Or paste this link: ${link}
+        </p>
+      </div>
+    `,
+    deliveryKey,
+  });
+}
+
+/** To the asker: there is a yes, and the next step is theirs. */
+export async function sendAskAnsweredEmail({
+  askerEmail,
+  askedName,
+  askId,
+  deliveryKey,
+}: {
+  askerEmail: string;
+  askedName: string;
+  askId: string;
+  deliveryKey?: string;
+}) {
+  const link = emailUrl(authenticatedUrl(`/ask/${askId}`));
+  await deliverEmail("ask-answered", {
+    to: askerEmail,
+    subject: emailSubject(`${askedName} said yes`),
+    html: `
+      <div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;background:#fff7fb;padding:32px;border-radius:24px;">
+        <h1 style="color:#3a2530;font-size:24px;margin-bottom:8px;">${emailText(askedName)} said yes</h1>
+        <p style="color:#8a6a78;font-size:16px;line-height:1.6;">
+          They told us what they're into and when they're free. Now add a few ideas of your own
+          and roughly where you're coming from, and you'll get up to three dates that suit you both.
+        </p>
+        <a href="${link}" style="display:inline-block;margin:24px 0;padding:14px 28px;background:#ff7aaa;color:white;text-decoration:none;border-radius:999px;font-weight:bold;font-size:16px;">
+          Plan the date
+        </a>
+        <p style="color:#c0a0b0;font-size:13px;">
+          Or paste this link: ${link}
+        </p>
+      </div>
+    `,
+    deliveryKey,
+  });
+}
+
+/** To the asker: a no. Short, kind, and nothing to click. */
+export async function sendAskDeclinedEmail({
+  askerEmail,
+  askedName,
+  note,
+  deliveryKey,
+}: {
+  askerEmail: string;
+  askedName: string;
+  /** What they wrote with it, which can be nothing. */
+  note: string;
+  deliveryKey?: string;
+}) {
+  const noteHtml = note
+    ? `<p style="color:#8a6a78;font-size:16px;line-height:1.6;">They left you a note:</p>
+        <p style="color:#3a2530;font-size:16px;line-height:1.6;margin:16px 0;padding:16px;background:white;border-radius:16px;">${emailText(note).replace(/\n/g, "<br>")}</p>`
+    : "";
+  await deliverEmail("ask-declined", {
+    to: askerEmail,
+    subject: emailSubject(`${askedName} can't make this one`),
+    html: `
+      <div style="font-family:Arial,sans-serif;max-width:480px;margin:0 auto;background:#fff7fb;padding:32px;border-radius:24px;">
+        <h1 style="color:#3a2530;font-size:24px;margin-bottom:8px;">${emailText(askedName)} can't make this one</h1>
+        ${noteHtml}
+        <p style="color:#8a6a78;font-size:16px;line-height:1.6;">
+          It takes courage to ask someone out, and you did it. That counts, whatever the answer.
         </p>
       </div>
     `,

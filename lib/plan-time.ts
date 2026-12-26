@@ -137,6 +137,15 @@ export function dateKeyInTimeZone(instant: Date, timeZone: string): string | nul
   return formatDate(partsAt(instant.getTime(), formatter));
 }
 
+/** Minutes after midnight for an instant in an IANA timezone. */
+export function minuteInTimeZone(instant: Date, timeZone: string): number | null {
+  if (Number.isNaN(instant.getTime())) return null;
+  const formatter = makeFormatter(timeZone);
+  if (!formatter) return null;
+  const { hour, minute } = partsAt(instant.getTime(), formatter);
+  return hour * 60 + minute;
+}
+
 /** Group a stored plan date against today's date in that plan's timezone. */
 export function classifyPlanDate(
   selectedDate: string | null,
