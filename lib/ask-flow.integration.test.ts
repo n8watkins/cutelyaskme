@@ -166,6 +166,12 @@ function redeem(token: string) {
   return routes.redeem(new NextRequest(`http://localhost/api/invites/redeem?token=${token}`));
 }
 
+/** What Alex's page shows. */
+async function askerSees(id: string) {
+  const saved = await asks.findOwnAsk(id, "alex-1");
+  return saved && asks.askerView(saved);
+}
+
 /** What the link shows, the way its page asks for it. */
 async function linkView(token: string, now = NOW) {
   const saved = await asks.findAskByToken(token);
@@ -255,7 +261,7 @@ describe.sequential("an ask", () => {
   it("shows each of them their own side of it, and nobody else anything", async () => {
     const { id, token } = await newAsk();
 
-    expect(await asks.loadAskerView(id, "alex-1")).toEqual({
+    expect(await askerSees(id)).toEqual({
       id,
       token,
       ask: ASK,
@@ -276,7 +282,7 @@ describe.sequential("an ask", () => {
       picks: [],
       date: null,
     });
-    expect(await asks.loadAskerView(id, "stranger-1")).toBeNull();
+    expect(await asks.findOwnAsk(id, "stranger-1")).toBeNull();
     expect(await linkView("not-a-token")).toBeNull();
     expect(await rows("SELECT recipient_name, recipient_email, location, status FROM invites WHERE id = ?", id))
       .toEqual([{ recipient_name: "Sam", recipient_email: "", location: null, status: "pending" }]);
@@ -383,7 +389,7 @@ describe.sequential("an answer", () => {
     expect(outside.emails[0].html).toContain(`login?returnTo=%2Fask%2F${id}`);
     expectNoArea(outside.emails);
 
-    const view = await asks.loadAskerView(id, "alex-1");
+    const view = await askerSees(id);
     const { picks, times, reach, needs, note } = ANSWER;
     expect(view).toMatchObject({ state: "yes", half: null, made: null, date: null, planId: null });
     expect(view?.answer).toEqual({ picks, times, reach, needs, note });
@@ -404,7 +410,7 @@ describe.sequential("an answer", () => {
     ]);
     expect(outside.emails[0].html).toContain("I'm seeing someone.<br>Thank you for asking");
     expect(await rows("SELECT status FROM invites WHERE id = ?", id)).toEqual([{ status: "cancelled" }]);
-    expect(await asks.loadAskerView(id, "alex-1")).toMatchObject({ state: "no", note, answer: null });
+    expect(await askerSees(id)).toMatchObject({ state: "no", note, answer: null });
     expect(await linkView(token)).toMatchObject({ state: "no", picks: [] });
 
     session.userId = "alex-1";
@@ -471,7 +477,7 @@ describe.sequential("the plans", () => {
     expectNoArea(body);
     expect(outside.lookUp).toHaveBeenCalledExactlyOnceWith(expect.any(Array), "alex-1");
 
-    const view = await asks.loadAskerView(id, "alex-1");
+    const view = await askerSees(id);
     expect(view).toMatchObject({ state: "yes", half: HALF, made: body });
     expectNoArea(view);
     expect(await linkView(token)).toEqual({
@@ -488,7 +494,7 @@ describe.sequential("the plans", () => {
     const { id } = await plannedAsk();
     const half = { ...HALF, picks: ["bookstore"] };
     const { body } = await send(routes.plans, { half }, id);
-    expect(await asks.loadAskerView(id, "alex-1")).toMatchObject({ half, made: body });
+    expect(await askerSees(id)).toMatchObject({ half, made: body });
   });
 
   it("stay as they were when there is no looking anything up", async () => {
@@ -517,7 +523,7 @@ describe.sequential("the plans", () => {
     ]);
     logged.mockRestore();
 
-    expect((await asks.loadAskerView(id, "alex-1"))?.made?.plans).toEqual(plans);
+    expect((await askerSees(id))?.made?.plans).toEqual(plans);
   });
 
   it("can come to nothing, which is an answer too", async () => {
@@ -545,13 +551,13 @@ describe.sequential("the plans", () => {
     const { body: soon } = await send(routes.plans, { half: { ...HALF, times } }, id);
     expect(soon.plans.length).toBeGreaterThan(0);
     for (const plan of soon.plans) expect(plan.start).toBeGreaterThanOrEqual(20 * 60);
-    expect((await asks.loadAskerView(id, "alex-1"))?.half?.times).toEqual(times);
+    expect((await askerSees(id))?.half?.times).toEqual(times);
 
     // Eleven at night, and nobody chose one in time.
     vi.setSystemTime(new Date("2026-12-30T07:00:00Z"));
     const late = { choice: toChoice(soon.plans[0]), mode: "share" };
     expect(await send(routes.date, late, id)).toEqual(refusal(409));
-    expect((await asks.loadAskerView(id, "alex-1"))?.state).toBe("yes");
+    expect((await askerSees(id))?.state).toBe("yes");
   });
 });
 
@@ -605,7 +611,7 @@ describe.sequential("the date", () => {
     // Both of them see the date the way Alex left it, each with their own way there.
     const date = { day: "2027-01-02", start: 19 * 60, end: tacos.end, near: chosen.near };
     const places = chosen.stops.map((stop) => expect.objectContaining({ id: stop.id, start: stop.start }));
-    expect(await asks.loadAskerView(id, "alex-1")).toMatchObject({
+    expect(await askerSees(id)).toMatchObject({
       state: "set",
       planId: body.planId,
       made: null,
@@ -626,14 +632,14 @@ describe.sequential("the date", () => {
     expectNoArea(ask);
     expectNoArea(await rows("SELECT * FROM date_plans WHERE id = ?", planId));
     expectNoArea(await rows("SELECT * FROM plan_stops WHERE plan_id = ?", planId));
-    expectNoArea(await asks.loadAskerView(id, "alex-1"));
+    expectNoArea(await askerSees(id));
   });
 
   it("keeps the places a surprise until it starts", async () => {
     const { id, token, planId } = await setDate(null, "surprise");
     const { date } = (await linkView(token))!;
     expect(date).toMatchObject({ day: "2027-01-02", stops: null });
-    expect((await asks.loadAskerView(id, "alex-1"))?.date?.stops).not.toBeNull();
+    expect((await askerSees(id))?.date?.stops).not.toBeNull();
 
     // Midnight in Los Angeles, plus the minute it starts.
     const starts = Date.parse("2027-01-02T08:00:00Z") + date!.start * 60_000;
@@ -645,11 +651,39 @@ describe.sequential("the date", () => {
     expect((await linkView(token, new Date(starts)))?.date?.stops).toBeNull();
   });
 
+  it("is a memory once it's over, unless it was called off", async () => {
+    const { id, planId } = await setDate();
+    const { date } = (await askerSees(id))!;
+    const ends = Date.parse("2027-01-02T08:00:00Z") + date!.end * 60_000;
+    const isMemory = async (at: number) => asks.isMemory((await asks.findAsk(id))!, new Date(at));
+    expect(await isMemory(ends)).toBe(false);
+    expect(await isMemory(ends + 60_000)).toBe(true);
+
+    session.userId = "alex-1";
+    await send(routes.cancel, {}, planId);
+    expect(await isMemory(ends + 60_000)).toBe(false);
+  });
+
+  it("is on the lists of both of them, with whose turn it is", async () => {
+    session.userId = "lists-1";
+    const first = await send(routes.ask, { ask: ASK, timeZone: LA });
+    vi.setSystemTime(NOW.getTime() + 1000);
+    const { id, token } = first.body;
+    const mine = { id, token, to: "Sam", from: "Alex", look: ASK.look, mine: true };
+    expect(await asks.listAsks("lists-1")).toEqual([{ ...mine, state: "waiting" }]);
+    expect(await asks.listAsks("lists-2")).toEqual([]);
+
+    session.userId = "lists-2";
+    await send(routes.reply, { token, answer: ANSWER });
+    expect(await asks.listAsks("lists-1")).toEqual([{ ...mine, state: "yes" }]);
+    expect(await asks.listAsks("lists-2")).toEqual([{ ...mine, mine: false, state: "yes" }]);
+  });
+
   it("shows on both sides when Alex calls it off, for good", async () => {
     const { id, token, planId } = await setDate();
     session.userId = "alex-1";
     expect((await send(routes.cancel, {}, planId)).status).toBe(200);
-    expect(await asks.loadAskerView(id, "alex-1")).toMatchObject({ state: "off", planId, date: { day: "2027-01-02" } });
+    expect(await askerSees(id)).toMatchObject({ state: "off", planId, date: { day: "2027-01-02" } });
     expect(await linkView(token)).toMatchObject({ state: "off", date: { day: "2027-01-02" } });
     expect(await send(routes.plans, { half: HALF }, id)).toEqual(refusal(409));
     expect(await send(routes.date, ANY_CHOICE, id)).toEqual(refusal(409));
@@ -675,7 +709,7 @@ describe.sequential("the date", () => {
     expect(await send(routes.date, { choice: { ...choice, stops: elsewhere }, mode: "share" }, id)).toEqual(refusal(409));
     expect(await send(routes.date, { choice: { ...choice, start: 3 * 60 }, mode: "share" }, id)).toEqual(refusal(409));
     expect(await send(routes.date, { choice }, id)).toEqual(refusal(400));
-    expect((await asks.loadAskerView(id, "alex-1"))?.state).toBe("yes");
+    expect((await askerSees(id))?.state).toBe("yes");
 
     expect((await send(routes.date, { choice, mode: "share" }, id)).status).toBe(200);
     expect(await send(routes.date, { choice, mode: "share" }, id)).toEqual(refusal(409));

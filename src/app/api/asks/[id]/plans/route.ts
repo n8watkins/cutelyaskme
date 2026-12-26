@@ -1,7 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
 import { parseHalf, readBody } from "@/lib/ask-input";
-import { askState, CANNOT_PLAN, findAsk, savePlans } from "@/lib/asks";
+import { askState, CANNOT_PLAN, findOwnAsk, savePlans } from "@/lib/asks";
 import { draftPlans, finishPlans } from "@/lib/flow/plan";
 import { databaseErrorSummary, logError } from "@/lib/log";
 import { lookUp } from "@/lib/place-search";
@@ -17,8 +17,8 @@ export async function POST(
   }
 
   const { id } = await params;
-  const saved = await findAsk(id);
-  if (!saved || saved.invite.senderId !== userId) {
+  const saved = await findOwnAsk(id, userId);
+  if (!saved) {
     return NextResponse.json({ message: "We can't find that ask." }, { status: 404 });
   }
   const state = askState(saved);

@@ -39,6 +39,10 @@ const STEPS = ["The ask", "Sam's answer", "Your half", "The plans"] as const;
 
 const never = () => () => {};
 
+const onlyHere = async () => {
+  throw new Error("This demo only knows Los Angeles. The real app looks everywhere.");
+};
+
 type DemoProps = {
   /** Above everything on a computer. A phone has no room for it. */
   intro?: ReactNode;
@@ -143,6 +147,7 @@ function Play({ intro, next }: DemoProps) {
           update({ date: { plan, mode } });
         },
         deliver: () => update({ texts: date ? 2 : 1 }),
+        search: onlyHere,
       }}
     />
   );
@@ -167,6 +172,7 @@ function Play({ intro, next }: DemoProps) {
         api={{
           reply: async (given) => update({ answer: given }),
           decline: async (note) => update({ no: note }),
+          search: onlyHere,
         }}
       />
     );

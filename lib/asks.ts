@@ -1,11 +1,12 @@
 import type { InStatement, InValue, Transaction } from "@libsql/client";
-import { eq, type SQL } from "drizzle-orm";
+import { desc, eq, or, type SQL } from "drizzle-orm";
 import { MAX_DAYS_AHEAD, type Reply } from "./ask-input";
 import { isStillToCome, planAsRows } from "./ask-plan";
 import { db, getDbClient } from "./db";
 import { asks, datePlans, invites, planStops } from "./db/schema";
 import type { Answer, Ask, AskerHalf, LeftOut, Plan } from "./flow/types";
-import { dateView, type AskedView, type AskerView, type DateMode } from "./flow/views";
+import { nowIn } from "./flow/times";
+import { dateView, isOver, type AskedView, type AskerView, type DateMode } from "./flow/views";
 import { databaseErrorSummary } from "./log";
 import { enqueueInviteNotification, enqueuePlanNotifications } from "./notification-outbox";
 
@@ -40,6 +41,12 @@ export function findAsk(id: string): Promise<SavedAsk | null> {
   return find(eq(invites.id, id));
 }
 
+/** An ask, for whoever sent it. It doesn't exist for anyone else. */
+export async function findOwnAsk(id: string, userId: string): Promise<SavedAsk | null> {
+  const saved = await findAsk(id);
+  return saved?.invite.senderId === userId ? saved : null;
+}
+
 export function findAskByToken(token: string): Promise<SavedAsk | null> {
   return find(eq(invites.token, token));
 }
@@ -60,17 +67,62 @@ async function find(which: SQL): Promise<SavedAsk | null> {
   }
 }
 
-/** Everything the asker's page needs, or null when this isn't their ask. */
-export async function loadAskerView(id: string, userId: string): Promise<AskerView | null> {
-  const saved = await findAsk(id);
-  return saved?.invite.senderId === userId ? askerView(saved) : null;
-}
-
-export function askState({ invite, ask, plan }: SavedAsk): AskerView["state"] {
+/** How far an ask is, from as little of it as that takes. */
+export function askState({
+  invite,
+  ask,
+  plan,
+}: {
+  invite: Pick<SavedAsk["invite"], "status">;
+  ask: Pick<SavedAsk["ask"], "answeredAt" | "declinedAt">;
+  plan: { canceledAt: string | null } | null;
+}): AskerView["state"] {
   if (plan?.canceledAt) return "off";
   if (invite.status === "completed") return "set";
   if (ask.declinedAt) return "no";
   return ask.answeredAt ? "yes" : "waiting";
+}
+
+/** Its date has been. From then on it's a memory, and lives on the plan page. */
+export function isMemory(saved: SavedAsk, now: Date): boolean {
+  const { chosen, timezone } = saved.ask;
+  if (askState(saved) !== "set" || !chosen) return false;
+  return isOver(dateView(chosen.plan, "asker", chosen.mode), nowIn(timezone, now));
+}
+
+/** Everything someone asked, and everything they answered while signed in, newest first. */
+export async function listAsks(userId: string) {
+  const rows = await db
+    .select({
+      invite: {
+        id: invites.id,
+        token: invites.token,
+        senderId: invites.senderId,
+        recipientName: invites.recipientName,
+        status: invites.status,
+      },
+      ask: {
+        fromName: asks.fromName,
+        look: asks.look,
+        answeredAt: asks.answeredAt,
+        declinedAt: asks.declinedAt,
+      },
+      plan: { id: datePlans.id, canceledAt: datePlans.canceledAt },
+    })
+    .from(asks)
+    .innerJoin(invites, eq(invites.id, asks.inviteId))
+    .leftJoin(datePlans, eq(datePlans.inviteId, asks.inviteId))
+    .where(or(eq(invites.senderId, userId), eq(asks.answeredBy, userId)))
+    .orderBy(desc(invites.createdAt));
+  return rows.map(({ invite, ask, plan }) => ({
+    id: invite.id,
+    token: invite.token,
+    to: invite.recipientName,
+    from: ask.fromName,
+    look: ask.look,
+    mine: invite.senderId === userId,
+    state: askState({ invite, ask, plan }),
+  }));
 }
 
 /** What to tell an asker who wants to plan when there is nothing to plan. */
@@ -82,6 +134,7 @@ export const CANNOT_PLAN = {
   late: "The days they picked have gone by. Send a new ask for another day.",
 } as const satisfies Record<Exclude<AskerView["state"], "yes"> | "late", string>;
 
+/** Everything the asker's page shows. */
 export function askerView(saved: SavedAsk): AskerView {
   const { invite, ask, plan } = saved;
   const state = askState(saved);
