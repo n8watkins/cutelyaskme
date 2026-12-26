@@ -1,12 +1,19 @@
 "use client";
 
+import type { CreateTypes } from "canvas-confetti";
 import { useEffect, useRef, useState } from "react";
+
+/**
+ * Draws on the page itself. By default the library draws in a worker, and Safari can
+ * crash when someone leaves the page while that one is still busy.
+ */
+let confetti: CreateTypes | undefined;
 
 /** Confetti out of an element, unless they asked their phone for less motion. */
 export async function party(from: Element | null, amount = 90): Promise<void> {
   if (!from || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const box = from.getBoundingClientRect();
-  const { default: confetti } = await import("canvas-confetti");
+  confetti ??= (await import("canvas-confetti")).default.create(undefined, { resize: true });
   void confetti({
     particleCount: amount,
     spread: 75,
