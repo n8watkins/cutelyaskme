@@ -7,7 +7,7 @@ import { cacheGet, cacheSet } from "@/lib/place-cache";
 import { trackApiUsage } from "@/lib/api-usage";
 import { sanitizePlanId } from "@/lib/api-limits";
 import { reserveTrackedApiCall } from "@/lib/api-budget";
-import type { VenueDetails, OpenSlot } from "@/lib/hours";
+import { toOpenSlots, type GooglePeriod, type VenueDetails } from "@/lib/hours";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -24,12 +24,8 @@ const DETAILS_FIELD_MASK = [
   "reviews",
 ].join(",");
 
-type GooglePeriodPoint = { day: number; hour: number; minute: number };
-
 type GoogleDetailsResponse = {
-  regularOpeningHours?: {
-    periods?: { open: GooglePeriodPoint; close?: GooglePeriodPoint }[];
-  };
+  regularOpeningHours?: { periods?: GooglePeriod[] };
   currentOpeningHours?: { openNow?: boolean };
   googleMapsUri?: string;
   websiteUri?: string;
@@ -41,34 +37,6 @@ type GoogleDetailsResponse = {
     publishTime?: string;
   }[];
 };
-
-const pad = (n: number) => String(n).padStart(2, "0");
-
-/** Google periods (day 0=Sun, hour/minute ints) → our OpenSlot (day 0=Mon, "HHMM"). */
-function toOpenSlots(periods: { open: GooglePeriodPoint; close?: GooglePeriodPoint }[]): OpenSlot[] {
-  // Always-open venues are one close-less period — without this expansion
-  // they'd map to hours: [] and render as "Closed", the opposite of reality.
-  if (periods.length === 1 && !periods[0].close) {
-    return Array.from({ length: 7 }, (_, day) => ({
-      day,
-      start: "0000",
-      end: "2400",
-      is_overnight: false,
-    }));
-  }
-  return periods
-    .filter((p) => p.close)
-    .map((p) => {
-      const day = (p.open.day + 6) % 7;
-      const closeDay = (p.close!.day + 6) % 7;
-      return {
-        day,
-        start: `${pad(p.open.hour)}${pad(p.open.minute)}`,
-        end: `${pad(p.close!.hour)}${pad(p.close!.minute)}`,
-        is_overnight: closeDay !== day,
-      };
-    });
-}
 
 /**
  * C4 + C5: business hours + review excerpts for one Google Places venue,
