@@ -21,7 +21,7 @@ const activityDetails: Record<
   },
   Movie: {
     note: "shared popcorn situation",
-    icon: "🎞️",
+    icon: "🍿",
     periods: ["afternoon", "evening", "night"],
     budget: "treat",
   },
