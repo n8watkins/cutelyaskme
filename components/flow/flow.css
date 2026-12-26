@@ -352,7 +352,8 @@
   border-bottom-color: var(--main);
 }
 
-.write-in:focus-visible {
+/* The line says enough. With `.flow`, or the ring for everything else wins. */
+.flow .write-in:focus-visible {
   outline: none;
 }
 
@@ -434,6 +435,19 @@
   animation: flow-meet-right 1.1s ease-in-out infinite alternate;
 }
 
+/* In the middle, or a little to the left where the two would touch: No at its shortest, a gap and half of Yes. */
+.yes-button {
+  --half: 5.5rem;
+  left: min(50%, 100% - 4.15rem - 1rem - var(--half));
+  width: calc(2 * var(--half));
+}
+
+@media (max-width: 350px) {
+  .yes-button {
+    --half: 4.5rem;
+  }
+}
+
 /* No bounces off to the side while it changes its mind. */
 .no-button {
   transition:
@@ -443,6 +457,10 @@
 
 /* It can't dodge for someone who wants less motion, and what it says gets longer. So there it waits under Yes. */
 @media (prefers-reduced-motion: reduce) {
+  .yes-button {
+    left: 50%;
+  }
+
   .no-button {
     top: auto;
     right: 50%;
@@ -482,8 +500,8 @@
   opacity: 1;
 }
 
-.field:focus,
-.field:focus-visible {
+.flow .field:focus,
+.flow .field:focus-visible {
   border-color: var(--main);
   outline: none;
 }

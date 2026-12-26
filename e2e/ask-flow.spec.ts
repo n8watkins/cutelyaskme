@@ -219,24 +219,27 @@ test.describe("answering an ask", () => {
   for (const reducedMotion of ["no-preference", "reduce"] as const) {
     test(`never puts No on top of Yes (reduced motion: ${reducedMotion})`, async ({ page }) => {
       await page.emulateMedia({ reducedMotion });
+      // The narrowest phone leaves the least room.
+      if (page.viewportSize()!.width < 500) await page.setViewportSize({ width: 320, height: 568 });
       const ask = await anAsk();
       await page.goto(ask.path);
       const yes = page.getByRole("button", { name: "Yes!" });
       // What it says changes with every try, so it's found by not being the other two.
       const no = page.locator("button.no-button");
       const real = page.getByRole("button", { name: "I really can't make it" });
-      for (let attempt = 0; attempt < 12; attempt += 1) {
-        await no.press("Enter");
+      for (let attempt = 0; attempt <= 12; attempt += 1) {
+        if (attempt > 0) await no.press("Enter");
         // It bounces on the way, so look once it's there.
         await expect(async () => {
           const [a, b, c] = await Promise.all([yes.boundingBox(), no.boundingBox(), real.boundingBox()]);
-          for (const other of [a!, c!]) {
+          // Yes and No have a white edge of 3.5 pixels each around what's measured here.
+          for (const [other, edges] of [[a!, 7], [c!, 0]] as const) {
             const apart =
-              other.x + other.width <= b!.x ||
-              b!.x + b!.width <= other.x ||
-              other.y + other.height <= b!.y ||
-              b!.y + b!.height <= other.y;
-            expect(apart, `try ${attempt + 1}`).toBe(true);
+              other.x + other.width + edges <= b!.x ||
+              b!.x + b!.width + edges <= other.x ||
+              other.y + other.height + edges <= b!.y ||
+              b!.y + b!.height + edges <= other.y;
+            expect(apart, `try ${attempt}`).toBe(true);
           }
           expect(b!.x).toBeGreaterThanOrEqual(0);
           expect(b!.x + b!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
