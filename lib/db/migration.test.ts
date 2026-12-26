@@ -11,6 +11,19 @@ const databasePath = path.join(
 );
 const execFileAsync = promisify(execFile);
 
+/** Every statement of some migrations, in the order the runner would run them. */
+async function statementsIn(files: readonly string[]): Promise<string[]> {
+  const migrations = await Promise.all(
+    files.map((file) => readFile(path.join(process.cwd(), "drizzle", file), "utf8")),
+  );
+  return migrations.flatMap((sql) =>
+    sql
+      .split("--> statement-breakpoint")
+      .map((statement) => statement.trim())
+      .filter(Boolean),
+  );
+}
+
 afterEach(async () => {
   await rm(databasePath, { force: true });
 });
@@ -33,6 +46,7 @@ describe("wave 0 migration", () => {
       expect(tables.rows.map((row) => row.name)).toEqual(
         expect.arrayContaining([
           "app_migrations",
+          "asks",
           "date_plans",
           "invites",
           "notification_jobs",
@@ -49,6 +63,7 @@ describe("wave 0 migration", () => {
         "0002_notification_outbox_expansion.sql",
         "0003_plan_timezone_verification.sql",
         "0004_timezone_backfill_manifest.sql",
+        "0005_asks.sql",
       ]);
     } finally {
       client.close();
@@ -162,6 +177,7 @@ describe("wave 0 migration", () => {
         "0002_notification_outbox_expansion.sql",
         "0003_plan_timezone_verification.sql",
         "0004_timezone_backfill_manifest.sql",
+        "0005_asks.sql",
       ]);
       migratedClient.close();
     } finally {
@@ -408,17 +424,13 @@ describe("wave 0 migration", () => {
   it("repairs an already-applied UTC migration with per-plan timezones", async () => {
     const client = createClient({ url: `file:${databasePath}` });
     try {
-      const baseline = await readFile(
-        path.join(process.cwd(), "drizzle/0000_baseline.sql"),
-        "utf8",
-      );
-      const statements = baseline
-        .split("--> statement-breakpoint")
-        .map((statement) => statement.trim())
-        .filter(Boolean);
       await client.batch(
         [
-          ...statements,
+          // The ledger below says 0002 ran as well, so the tables have to look like it.
+          ...(await statementsIn([
+            "0000_baseline.sql",
+            "0002_notification_outbox_expansion.sql",
+          ])),
           `CREATE TABLE app_migrations (
             id text PRIMARY KEY NOT NULL,
             applied_at text NOT NULL DEFAULT (datetime('now'))
@@ -470,6 +482,75 @@ describe("wave 0 migration", () => {
       ]);
     } finally {
       migrated.close();
+    }
+  });
+
+  it("keeps every notification while making room for the ones about asks", async () => {
+    const before0005 = [
+      "0000_baseline.sql",
+      "0002_notification_outbox_expansion.sql",
+      "0003_plan_timezone_verification.sql",
+      "0004_timezone_backfill_manifest.sql",
+    ];
+    const everything = `SELECT id, plan_id, invite_id, channel, target_id, kind, status, attempts,
+      available_at, sent_at, last_error_code, created_at, updated_at
+      FROM notification_jobs ORDER BY id`;
+    const client = createClient({ url: `file:${databasePath}` });
+    try {
+      await client.batch(
+        [
+          ...(await statementsIn(before0005)),
+          `CREATE TABLE app_migrations (
+            id text PRIMARY KEY NOT NULL,
+            applied_at text NOT NULL DEFAULT (datetime('now'))
+          )`,
+          `INSERT INTO app_migrations (id) VALUES ('0001_wave0_foundation.sql'),
+            ${before0005.map((file) => `('${file}')`).join(", ")}`,
+          `INSERT INTO invites (id, token, sender_id, recipient_name, recipient_email)
+           VALUES ('invite-1', 'token-1', 'sender-1', 'Sam', 'sam@example.com')`,
+          `INSERT INTO date_plans (id, invite_id, sender_id, timezone)
+           VALUES ('plan-1', 'invite-1', 'sender-1', 'America/Chicago')`,
+          `INSERT INTO notification_jobs (
+             id, plan_id, invite_id, channel, target_id, kind, status, attempts,
+             available_at, sent_at, last_error_code, created_at, updated_at
+           ) VALUES
+             ('a', NULL, 'invite-1', 'email', 'email', 'invite_created', 'sent', 1,
+              '2026-01-01 00:00:00', '2026-01-01 00:01:00', NULL, '2026-01-01 00:00:00', '2026-01-01 00:01:00'),
+             ('b', 'plan-1', NULL, 'email', 'email', 'sender_plan_completed', 'failed', 2,
+              '2026-01-02 00:04:00', NULL, 'provider_timeout', '2026-01-02 00:00:00', '2026-01-02 00:02:00'),
+             ('c', 'plan-1', NULL, 'push', 'phone-1', 'plan_ready', 'pending', 0,
+              '2026-01-03 00:00:00', NULL, NULL, '2026-01-03 00:00:00', '2026-01-03 00:00:00'),
+             ('d', 'plan-1', NULL, 'email', 'email', 'date_canceled', 'exhausted', 5,
+              '2026-01-04 00:00:00', NULL, 'email_daily_cap', '2026-01-04 00:00:00', '2026-01-04 01:00:00')`,
+        ],
+        "write",
+      );
+      const before = await client.execute(everything);
+      expect(before.rows).toHaveLength(4);
+
+      await execFileAsync(process.execPath, ["scripts/migrate.mjs"], {
+        env: {
+          ...process.env,
+          TURSO_DATABASE_URL: `file:${databasePath}`,
+          TURSO_AUTH_TOKEN: "",
+        },
+      });
+
+      const after = await client.execute(everything);
+      expect(after.rows.map((row) => ({ ...row }))).toEqual(before.rows.map((row) => ({ ...row })));
+
+      const queue = (id: string, kind: string) =>
+        client.execute({
+          sql: `INSERT INTO notification_jobs (id, invite_id, channel, target_id, kind)
+                VALUES (?, 'invite-1', 'email', 'email', ?)`,
+          args: [id, kind],
+        });
+      await queue("e", "ask_answered");
+      await queue("f", "ask_declined");
+      await expect(queue("g", "something_else")).rejects.toThrow("CHECK constraint failed");
+      await expect(queue("h", "invite_created")).rejects.toThrow("UNIQUE constraint failed");
+    } finally {
+      client.close();
     }
   });
 });

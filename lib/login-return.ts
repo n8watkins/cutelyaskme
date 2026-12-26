@@ -3,7 +3,7 @@
  * so a crafted link cannot bounce a visitor to another site.
  */
 const RETURN_PATH =
-  /^\/(?:(?:send|dashboard|settings)(?:\/[A-Za-z0-9_-]{1,128})*|plan\/[A-Za-z0-9_-]{1,128}(?:\/memory)?)$/;
+  /^\/(?:(?:send|dashboard|settings)(?:\/[A-Za-z0-9_-]{1,128})*|ask(?:\/[A-Za-z0-9_-]{1,128})?|plan\/[A-Za-z0-9_-]{1,128}(?:\/memory)?)$/;
 
 export function validatedLoginReturnPath(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;

@@ -45,6 +45,11 @@ export function errorSummary(err: unknown): string {
   return safeMessage(err);
 }
 
+/** The same for a failed query. Drizzle's own message repeats the query, and its cause says what went wrong. */
+export function databaseErrorSummary(err: unknown): string {
+  return errorSummary(err instanceof Error && err.cause ? err.cause : err);
+}
+
 /** A request's path without its query string, which can carry codes or state. */
 export function pathOf(url: string): string {
   try {

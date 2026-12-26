@@ -3,6 +3,7 @@ import {
   classifyPlanDate,
   dateKeyInTimeZone,
   isValidTimeZone,
+  minuteInTimeZone,
   planEndInstant,
   resolveZonedDateTime,
   zonedDateTimeToInstant,
@@ -93,6 +94,13 @@ describe("dashboard local date helpers", () => {
     expect(dateKeyInTimeZone(nearMidnight, "America/Los_Angeles")).toBe("2026-07-14");
     expect(dateKeyInTimeZone(nearMidnight, "Asia/Tokyo")).toBe("2026-07-15");
     expect(dateKeyInTimeZone(nearMidnight, "Not/A_Zone")).toBeNull();
+  });
+
+  it("reads the clock in the requested timezone", () => {
+    expect(minuteInTimeZone(nearMidnight, "America/Los_Angeles")).toBe(18 * 60);
+    expect(minuteInTimeZone(nearMidnight, "Asia/Tokyo")).toBe(10 * 60);
+    expect(minuteInTimeZone(new Date("2026-07-15T07:05:00.000Z"), "America/Los_Angeles")).toBe(5);
+    expect(minuteInTimeZone(nearMidnight, "Not/A_Zone")).toBeNull();
   });
 
   it("classifies dates against today in the plan timezone", () => {
