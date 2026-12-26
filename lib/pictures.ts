@@ -1,0 +1,22 @@
+import drawn from "./pictures.json";
+import type { LookId } from "./looks";
+
+// Which pictures exist. lib/pictures.json is written by `npm run art:import`,
+// so a phone never asks for a drawing that isn't there yet.
+
+const activities = new Set<string>(drawn.activities);
+const looks: Partial<Record<string, readonly string[]>> = drawn.looks;
+
+/**
+ * The drawing for an idea, dressed for a look when there is one. Null when
+ * nobody has drawn it yet. "ask" and "yes" are the couple on the card itself.
+ */
+export function picturePath(id: string, look?: LookId): string | null {
+  if (look && looks[look]?.includes(id)) return `/art/looks/${look}/${id}.webp`;
+  return activities.has(id) ? `/art/activities/${id}.webp` : null;
+}
+
+/** Whether an idea has its drawing, to show those first. */
+export function isDrawn(id: string): boolean {
+  return activities.has(id);
+}

@@ -1,0 +1,584 @@
+/* The ask flow: notes and stickers on a desk.
+   One rule holds it together: stickers can be tapped, paper can't. A sticker has
+   the same thick white edge as the drawings, so anything with that edge is a
+   button and nothing else ever gets one.
+
+   A look is a set of colors and a pattern for the desk. To add one, add its id
+   to lib/looks.ts and a block here. lib/looks.test.ts reads this file and checks
+   that every look can be read. */
+
+.flow {
+  --ink: #3a2530;
+  --faint: #7a5a68;
+  --line: #4a1d3f;
+  --edge: #ffffff;
+  min-height: var(--screen, 100dvh);
+  background-color: var(--desk);
+  color: var(--on-desk);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* --- Looks. `desk-2` is the other color in the pattern: text has to read on both. */
+
+[data-look="bubblegum"] {
+  --desk: #ffbcd7;
+  --desk-2: #ffe3ee;
+  --on-desk: #3a2530;
+  --soft: #6b3f55;
+  --main: #c93a73;
+  --on-main: #ffffff;
+  --paper: #ffffff;
+}
+
+[data-look="matcha"] {
+  --desk: #c3dba1;
+  --desk-2: #d5e7bb;
+  --on-desk: #25331a;
+  --soft: #425531;
+  --main: #477234;
+  --on-main: #ffffff;
+  --paper: #fdfcf3;
+}
+
+[data-look="arcade"] {
+  --desk: #2a1b52;
+  --desk-2: #40307a;
+  --on-desk: #f6f1ff;
+  --soft: #d6caf7;
+  --main: #ff79b4;
+  --on-main: #2a1b52;
+  --paper: #ffffff;
+}
+
+[data-look="beach"] {
+  --desk: #86d0f3;
+  --desk-2: #a6def8;
+  --on-desk: #12303f;
+  --soft: #234c62;
+  --main: #c4400f;
+  --on-main: #ffffff;
+  --paper: #fffbef;
+}
+
+[data-look="christmas"] {
+  --desk: #1b6245;
+  --desk-2: #2f7657;
+  --on-desk: #fff8ea;
+  --soft: #dcefe3;
+  --main: #c8232f;
+  --on-main: #ffffff;
+  --paper: #fff9ee;
+}
+
+[data-look="newyear"] {
+  --desk: #1c2050;
+  --desk-2: #2c3170;
+  --on-desk: #fff5d8;
+  --soft: #cdd0f2;
+  --main: #f5bd41;
+  --on-main: #1c2050;
+  --paper: #fffdf5;
+}
+
+[data-look="valentines"] {
+  --desk: #c9213f;
+  --desk-2: #b81a37;
+  --on-desk: #ffffff;
+  --soft: #fff0f2;
+  --main: #6b1030;
+  --on-main: #ffffff;
+  --paper: #fff5f6;
+}
+
+[data-look="halloween"] {
+  --desk: #452663;
+  --desk-2: #583478;
+  --on-desk: #ffedd1;
+  --soft: #e2cff5;
+  --main: #f78c2f;
+  --on-main: #2b1440;
+  --paper: #fff7ea;
+}
+
+[data-look="thanksgiving"] {
+  --desk: #eeb05a;
+  --desk-2: #f4c680;
+  --on-desk: #3a2010;
+  --soft: #56330f;
+  --main: #8a3b1e;
+  --on-main: #ffffff;
+  --paper: #fff8ec;
+}
+
+/* --- The pattern on each desk, drawn in `desk-2`. */
+
+.flow[data-look="bubblegum"],
+.swatch[data-look="bubblegum"] {
+  background-image:
+    linear-gradient(90deg, color-mix(in srgb, var(--desk-2) 60%, transparent) 50%, transparent 50%),
+    linear-gradient(color-mix(in srgb, var(--desk-2) 60%, transparent) 50%, transparent 50%);
+  background-size: 44px 44px;
+}
+
+.flow[data-look="matcha"],
+.swatch[data-look="matcha"] {
+  background-image:
+    linear-gradient(90deg, var(--desk-2) 3px, transparent 3px),
+    linear-gradient(var(--desk-2) 3px, transparent 3px);
+  background-size: 30px 30px;
+}
+
+.flow[data-look="arcade"],
+.swatch[data-look="arcade"] {
+  background-image:
+    linear-gradient(90deg, var(--desk-2) 2px, transparent 2px),
+    linear-gradient(var(--desk-2) 2px, transparent 2px);
+  background-size: 26px 26px;
+}
+
+.flow[data-look="beach"],
+.swatch[data-look="beach"] {
+  background-image: repeating-conic-gradient(from 0deg at 88% -6%, var(--desk-2) 0 9deg, var(--desk) 9deg 18deg);
+}
+
+.flow[data-look="christmas"],
+.swatch[data-look="christmas"] {
+  background-image:
+    radial-gradient(circle, var(--desk-2) 5px, transparent 5.5px),
+    radial-gradient(circle, var(--desk-2) 3px, transparent 3.5px);
+  background-position: 0 0, 26px 30px;
+  background-size: 62px 62px, 46px 46px;
+}
+
+.flow[data-look="newyear"],
+.swatch[data-look="newyear"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cg fill='%232c3170'%3E%3Cpath d='M22 14l3 9 9 3-9 3-3 9-3-9-9-3 9-3zM88 66l4 12 12 4-12 4-4 12-4-12-12-4 12-4z'/%3E%3Ccircle cx='76' cy='24' r='4'/%3E%3Ccircle cx='38' cy='92' r='4'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 120px 120px;
+}
+
+.flow[data-look="valentines"],
+.swatch[data-look="valentines"] {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='88'%3E%3Cg fill='%23b81a37'%3E%3Cpath id='h' d='M22 34C8 25 8 12 16 12c4 0 6 4 6 4s2-4 6-4c8 0 8 13-6 22z'/%3E%3Cpath d='M66 78C52 69 52 56 60 56c4 0 6 4 6 4s2-4 6-4c8 0 8 13-6 22z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 88px 88px;
+}
+
+.flow[data-look="halloween"],
+.swatch[data-look="halloween"] {
+  background-image: repeating-linear-gradient(90deg, var(--desk-2) 0 22px, var(--desk) 22px 44px);
+}
+
+.flow[data-look="thanksgiving"],
+.swatch[data-look="thanksgiving"] {
+  background-image:
+    linear-gradient(90deg, color-mix(in srgb, var(--desk-2) 75%, transparent) 40%, transparent 40%),
+    linear-gradient(color-mix(in srgb, var(--desk-2) 75%, transparent) 40%, transparent 40%),
+    linear-gradient(90deg, transparent 66%, var(--desk-2) 66% 71%, transparent 71%),
+    linear-gradient(transparent 66%, var(--desk-2) 66% 71%, transparent 71%);
+  background-size: 60px 60px;
+}
+
+/* --- Type. The question on every screen is the loudest thing on it. */
+
+.flow-title {
+  font-family: var(--font-bagel), var(--font-nunito), sans-serif;
+  font-size: 2.15rem;
+  font-weight: 400;
+  line-height: 1.04;
+  text-wrap: balance;
+  outline: none;
+}
+
+.flow-name {
+  font-family: var(--font-bagel), var(--font-nunito), sans-serif;
+  font-weight: 400;
+}
+
+/* --- Stickers: everything you can tap. */
+
+.stuck {
+  border: 2.5px solid var(--line);
+  box-shadow:
+    0 0 0 3.5px var(--edge),
+    0 4px 0 3px color-mix(in srgb, var(--line) 26%, transparent);
+  transition:
+    transform 140ms ease-out,
+    box-shadow 140ms ease-out,
+    background-color 140ms ease-out;
+}
+
+.stuck:not(:disabled):active {
+  transform: translateY(3px);
+  box-shadow:
+    0 0 0 3.5px var(--edge),
+    0 1px 0 3px color-mix(in srgb, var(--line) 26%, transparent);
+}
+
+.flow :is(button, a, input, textarea):focus-visible {
+  outline: 3px solid var(--on-desk);
+  outline-offset: 5px;
+}
+
+.paper :is(button, a, input, textarea):focus-visible {
+  outline-color: var(--main);
+}
+
+.main-button {
+  background-color: var(--main);
+  color: var(--on-main);
+}
+
+.main-button:disabled {
+  background-color: color-mix(in srgb, var(--main) 55%, var(--desk));
+}
+
+.pick {
+  background-color: #ffffff;
+  color: var(--ink);
+}
+
+.pick[aria-pressed="true"],
+.pick:has(:checked) {
+  background-color: var(--main);
+  color: var(--on-main);
+}
+
+.stuck:has(:focus-visible) {
+  outline: 3px solid var(--on-desk);
+  outline-offset: 5px;
+}
+
+/* The look you're wearing lifts off the desk a little. */
+.look {
+  overflow: hidden;
+  transition: scale 160ms cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+.look:has(:checked) {
+  scale: 1.14;
+  border-width: 4px;
+}
+
+/* --- Pictures. A drawing already has its white edge. An idea without one yet
+   gets a round sticker with its emoji. */
+
+.sticker {
+  display: block;
+  aspect-ratio: 1;
+  width: 100%;
+  filter: drop-shadow(0 3px 1px color-mix(in srgb, var(--line) 24%, transparent));
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.sticker-emoji {
+  position: relative;
+}
+
+.sticker-emoji > span {
+  position: absolute;
+  inset: 9%;
+  display: grid;
+  place-items: center;
+  border: 2.5px solid var(--line);
+  border-radius: 999px;
+  background-color: var(--tint, #ffe9a8);
+  box-shadow: 0 0 0 4px var(--edge);
+  container-type: size;
+}
+
+.sticker-emoji > span > span {
+  font-size: 54cqw;
+  line-height: 1;
+}
+
+.tint-eat { --tint: #ffd9a8; }
+.tint-sips { --tint: #ffd0e2; }
+.tint-play { --tint: #d9ccff; }
+.tint-make { --tint: #ffe9a8; }
+.tint-wander { --tint: #c9ebdc; }
+.tint-outside { --tint: #c6e6fb; }
+.tint-shows { --tint: #f7c9d2; }
+.tint-home { --tint: #ffe2c9; }
+.tint-good { --tint: #dff0c2; }
+
+/* What a sticker leaves behind on the sheet once it's peeled off. */
+.peeled .sticker {
+  filter: brightness(0) invert(1);
+  opacity: 0.6;
+}
+
+.peeled .sticker-emoji > span > span {
+  visibility: hidden;
+}
+
+/* --- Paper: everything you read. */
+
+.paper {
+  background-color: var(--paper);
+  color: var(--ink);
+  box-shadow:
+    0 1px 0 rgb(58 37 48 / 0.1),
+    0 14px 26px -16px rgb(58 37 48 / 0.45);
+}
+
+/* The ask itself has a scalloped edge, like the inside of a chocolate box. */
+.scallop-shadow {
+  filter: drop-shadow(0 8px 10px rgb(58 37 48 / 0.2));
+}
+
+.scallop {
+  --bump: 11px;
+  background-color: var(--paper);
+  color: var(--ink);
+  mask:
+    linear-gradient(#000 0 0) no-repeat center / calc(100% - 2 * var(--bump)) calc(100% - 2 * var(--bump)),
+    radial-gradient(farthest-side, #000 97%, transparent) 0 0 / calc(2 * var(--bump)) calc(2 * var(--bump)) round;
+}
+
+/* A name you can still write: a dotted line under it, like on a form. */
+.write-in {
+  border-bottom: 3px dotted color-mix(in srgb, var(--main) 55%, transparent);
+  background: transparent;
+  caret-color: var(--main);
+}
+
+.write-in::placeholder {
+  color: #8f6b7a;
+  opacity: 1;
+}
+
+.write-in:focus {
+  border-bottom-style: solid;
+  border-bottom-color: var(--main);
+}
+
+.write-in:focus-visible {
+  outline: none;
+}
+
+.ticket {
+  background-color: var(--paper);
+  color: var(--ink);
+}
+
+.perforated {
+  border-top: 3px dotted color-mix(in srgb, var(--ink) 26%, transparent);
+}
+
+/* --- Small tilts, so nothing on the desk lines up like a form. */
+
+.tilt-a { rotate: -2.2deg; }
+.tilt-b { rotate: 1.6deg; }
+.tilt-c { rotate: -4deg; }
+.tilt-d { rotate: 5deg; }
+
+/* --- Motion. Each one answers something the person did. */
+
+@keyframes flow-pass {
+  from {
+    opacity: 0;
+    transform: translateX(28px) rotate(0.8deg);
+  }
+}
+
+.passed {
+  animation: flow-pass 260ms cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+
+@keyframes flow-stick {
+  0% {
+    transform: scale(1.5) rotate(-14deg);
+    opacity: 0;
+  }
+  60% {
+    transform: scale(0.94) rotate(3deg);
+    opacity: 1;
+  }
+}
+
+.stick {
+  animation: flow-stick 280ms cubic-bezier(0.3, 1.2, 0.5, 1) both;
+}
+
+@keyframes flow-nudge {
+  25% { transform: translateX(-7px); }
+  50% { transform: translateX(6px); }
+  75% { transform: translateX(-4px); }
+}
+
+.nudge {
+  animation: flow-nudge 260ms ease-in-out;
+}
+
+@keyframes flow-meet-left {
+  from { transform: translateX(-46px); }
+}
+
+@keyframes flow-meet-right {
+  from { transform: translateX(46px); }
+}
+
+@keyframes flow-beat {
+  50% { transform: scale(1.14); }
+}
+
+.beat {
+  animation: flow-beat 900ms ease-in-out infinite;
+}
+
+.from-left {
+  animation: flow-meet-left 1.1s ease-in-out infinite alternate;
+}
+
+.from-right {
+  animation: flow-meet-right 1.1s ease-in-out infinite alternate;
+}
+
+/* No bounces off to the side while it changes its mind. */
+.no-button {
+  transition:
+    transform 320ms cubic-bezier(0.3, 1.4, 0.5, 1),
+    background-color 140ms ease-out;
+}
+
+/* Every no makes the yes a little bigger. */
+.yes-1 { scale: 1.04; }
+.yes-2 { scale: 1.08; }
+.yes-3 { scale: 1.12; }
+.yes-4 { scale: 1.16; }
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* The desk comes back up behind the bottom button, so a list fades out under it. */
+.foot-fade {
+  background: linear-gradient(transparent, var(--desk) 2.2rem);
+}
+
+/* Somewhere to type. Paper, because you write on it. */
+.field {
+  border: 2.5px solid color-mix(in srgb, var(--ink) 22%, transparent);
+  color: var(--ink);
+}
+
+.field::placeholder {
+  color: var(--faint);
+  opacity: 1;
+}
+
+.field:focus,
+.field:focus-visible {
+  border-color: var(--main);
+  outline: none;
+}
+
+/* The browser's own clear button is a small blue cross. This one is ours. */
+.field::-webkit-search-cancel-button {
+  appearance: none;
+  width: 1.05rem;
+  height: 1.05rem;
+  background-color: var(--faint);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 3l10 10M13 3L3 13' stroke='%23000' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.idea .sticker {
+  transition: transform 160ms cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+.idea:not(.peeled):active .sticker {
+  transform: translateY(-5px) rotate(-5deg) scale(1.05);
+}
+
+/* --- The dashes between two people in a plan. */
+
+.dashes {
+  background-image: radial-gradient(circle, currentColor 1.5px, transparent 1.6px);
+  background-size: 9px 3px;
+  background-repeat: repeat-x;
+  opacity: 0.55;
+}
+
+/* --- The demo: plain and dark around the phones, so it never looks like the app. */
+
+.demo {
+  background-color: #2b1526;
+  color: #ffffff;
+}
+
+.demo :is(button):focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.demo-step {
+  background-color: #452a40;
+  color: #f3e3ee;
+}
+
+.demo-skip {
+  background-color: #452a40;
+}
+
+.demo-skip:focus-within {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.demo-step[aria-current="step"] {
+  background-color: #ffffff;
+  color: #2b1526;
+}
+
+.demo-tab {
+  color: #e6d2e0;
+}
+
+.demo-tab[aria-selected="true"] {
+  background-color: #6a4a63;
+  color: #ffffff;
+}
+
+.demo-dot {
+  background-color: #ff7aaa;
+  animation: flow-beat 900ms ease-in-out infinite;
+}
+
+.demo-next {
+  background-color: #2b1526;
+}
+
+.phone {
+  --screen: 100%;
+  background-color: #ffffff;
+  color: var(--color-ink);
+}
+
+.texts {
+  background-color: #faf9fb;
+}
+
+@media (min-width: 64rem) {
+  .phone {
+    width: 390px;
+    height: min(800px, 100dvh - 7.5rem);
+    overflow: hidden;
+    border: 10px solid #120810;
+    border-radius: 48px;
+    transition: opacity 200ms ease-out;
+  }
+
+  .phone-screen {
+    border-radius: 38px;
+  }
+}
+
+/* Whatever a keyboard lands on comes out from under the button at the bottom. */
+html:has(.flow),
+[data-scroller] {
+  scroll-padding: 1rem 0 10rem;
+}

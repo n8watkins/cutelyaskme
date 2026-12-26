@@ -1,0 +1,545 @@
+"use client";
+
+import { useState } from "react";
+import { getActivity } from "@/lib/activities";
+import type { Area } from "@/lib/areas";
+import { toChoice, type Choice, type PlanSetting } from "@/lib/flow/plan";
+import { ideasFor } from "@/lib/flow/sheet";
+import { isAhead, isTimeKey, sharedTimes } from "@/lib/flow/times";
+import { MAX_PICKS, REACHES, type AskerHalf, type LeftOut, type Plan, type Reach, type TimeKey } from "@/lib/flow/types";
+import { dateView, type AskerView, type DateMode, type DateView } from "@/lib/flow/views";
+import { leftOutText, list, NEED_NAMES, timesText } from "@/lib/flow/words";
+import type { LatLng } from "@/lib/geo";
+import type { LookId } from "@/lib/looks";
+import { AreaPicker, ReachPicker, type AreaSearch } from "./AreaPicker";
+import { AskCard } from "./AskCard";
+import { DateSet } from "./DateSet";
+import { useDraft, useNow, useSteps, type Now } from "./hooks";
+import { Icon } from "./icons";
+import { IdeaSheet } from "./IdeaSheet";
+import { Finding } from "./Middle";
+import { OfferedTimes } from "./OfferedTimes";
+import { Party } from "./Party";
+import { PlanEditor } from "./PlanEditor";
+import { PlanTicket } from "./PlanTicket";
+import { ShareLink } from "./ShareLink";
+import { Sticker } from "./Sticker";
+import { TrayBar } from "./Tray";
+import { Desk, MainButton, QuietButton, Screen, Trouble } from "./ui";
+
+export type AskerApi = {
+  plan: (half: AskerHalf) => Promise<{ plans: Plan[]; leftOut: LeftOut[] }>;
+  set: (choice: Choice, mode: DateMode) => Promise<void>;
+  search?: AreaSearch;
+  locate?: (point: LatLng) => Promise<Area | null>;
+  /** The demo hands the link to the other phone on the page. */
+  deliver?: () => void;
+};
+
+type Draft = { picks: string[]; times: TimeKey[]; area: Area | null; reach: Reach };
+
+const STEPS = ["reply", "add", "when", "from", "plans", "plan"] as const;
+
+function readHalf(saved: unknown): Draft {
+  const { picks, times, area, reach } = (saved ?? {}) as Partial<Record<keyof Draft, unknown>>;
+  const place = area as Partial<Area> | null | undefined;
+  return {
+    picks: Array.isArray(picks) ? picks.filter((id) => typeof id === "string").slice(0, MAX_PICKS) : [],
+    times: Array.isArray(times) ? times.filter(isTimeKey) : [],
+    area:
+      typeof place?.label === "string" && typeof place.lat === "number" && typeof place.lng === "number"
+        ? { label: place.label, lat: place.lat, lng: place.lng }
+        : null,
+    reach: REACHES.find((minutes) => minutes === reach) ?? 30,
+  };
+}
+
+/** The ask, on the phone of whoever sent it: waiting, planning, and the date. */
+export function AskerSide({
+  view,
+  guess,
+  api,
+  link,
+  setDate = null,
+  draftKey = null,
+  inAddress = false,
+  newAskHref = "/ask",
+  leftOutNote,
+}: {
+  view: AskerView;
+  guess: Now;
+  api: AskerApi;
+  /** The link they send. */
+  link: string;
+  /** Once it's set. */
+  setDate?: DateView | null;
+  draftKey?: string | null;
+  inAddress?: boolean;
+  /** Null in the demo, which has its own way back to the start. */
+  newAskHref?: string | null;
+  /** Under the ideas that found no place. */
+  leftOutNote?: string;
+}) {
+  const { ask } = view;
+  const [sent, setSent] = useState(false);
+  const [done, setDone] = useState<DateView | null>(null);
+
+  const date = done ?? setDate;
+  if (date) {
+    return (
+      <DateSet
+        date={date}
+        them={ask.to}
+        look={ask.look}
+        link={link}
+        timeZone={view.timeZone}
+        celebrate={done !== null}
+        foot={
+          <ShareLink
+            them={ask.to}
+            label={`Tell ${ask.to}`}
+            message="It's a date! The plan is here:"
+            url={link}
+            deliver={api.deliver}
+          />
+        }
+      />
+    );
+  }
+
+  if (view.state === "waiting") {
+    return (
+      <Desk look={ask.look}>
+        <Screen
+          key={sent ? "sent" : "send"}
+          title={sent ? `Now it's up to ${ask.to}` : `Send it to ${ask.to}`}
+          lead={
+            sent
+              ? "Their answer shows up right here. We'll email you too."
+              : `${ask.to} only needs this link. No app, no account.`
+          }
+          foot={
+            <ShareLink
+              them={ask.to}
+              label={sent ? "Send it again" : `Text it to ${ask.to}`}
+              message={`${ask.to}, I made you something:`}
+              url={link}
+              onShared={() => setSent(true)}
+              deliver={api.deliver}
+            />
+          }
+        >
+          <div className="tilt-b mx-auto w-full max-w-[330px]">
+            <AskCard look={ask.look} to={ask.to} from={ask.from} />
+          </div>
+        </Screen>
+      </Desk>
+    );
+  }
+
+  if (view.state === "no") {
+    return (
+      <Desk look={ask.look}>
+        <Screen
+          title={`${ask.to} can't make it`}
+          lead="It took guts to ask, and now you know."
+          foot={
+            newAskHref ? (
+              <a
+                href={newAskHref}
+                className="stuck main-button flex min-h-14 w-full items-center justify-center rounded-full px-6 text-lg font-extrabold"
+              >
+                Make another ask
+              </a>
+            ) : null
+          }
+        >
+          {view.note ? <Quote from={ask.to}>{view.note}</Quote> : null}
+        </Screen>
+      </Desk>
+    );
+  }
+
+  return view.answer ? (
+    <Planning
+      view={view}
+      answer={view.answer}
+      guess={guess}
+      api={api}
+      draftKey={draftKey}
+      inAddress={inAddress}
+      leftOutNote={leftOutNote}
+      onSet={(plan) => setDone(dateView(plan, "asker", "share"))}
+    />
+  ) : null;
+}
+
+function Quote({ from, children }: { from: string; children: string }) {
+  return (
+    <figure className="paper tilt-a rounded-lg px-5 py-4">
+      <blockquote className="text-lg font-extrabold leading-snug">“{children}”</blockquote>
+      <figcaption className="mt-1 font-bold text-[var(--faint)]">{from}</figcaption>
+    </figure>
+  );
+}
+
+function Planning({
+  view,
+  answer,
+  guess,
+  api,
+  draftKey,
+  inAddress,
+  leftOutNote,
+  onSet,
+}: {
+  view: AskerView;
+  answer: NonNullable<AskerView["answer"]>;
+  guess: Now;
+  api: AskerApi;
+  draftKey: string | null;
+  inAddress: boolean;
+  leftOutNote?: string;
+  onSet: (plan: Plan) => void;
+}) {
+  const { ask, timeZone } = view;
+  const { to, look } = ask;
+  const now = useNow(timeZone, guess);
+  const ahead = (time: TimeKey) => isAhead(time, now.today, now.minute);
+  const theirs = answer.times.filter(ahead);
+  const shared = sharedTimes(ask.times, theirs);
+
+  const [start] = useState<Draft>(() =>
+    view.half ? { ...view.half } : { picks: [], times: [], area: null, reach: 30 },
+  );
+  const [half, setHalf, forget] = useDraft(draftKey, start, readHalf);
+  const [made, setMade] = useState(view.made);
+  const [home] = useState<(typeof STEPS)[number]>(view.made ? "plans" : "reply");
+  const { step: wanted, go, back } = useSteps(STEPS, inAddress, home);
+  const [open, setOpen] = useState<Plan | null>(null);
+  const [mode, setMode] = useState<DateMode>("share");
+  const [finding, setFinding] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [trouble, setTrouble] = useState<string | null>(null);
+
+  const change = (part: Partial<Draft>) => {
+    setTrouble(null);
+    setHalf({ ...half, ...part });
+  };
+  // Their own times count again only when none of the ones on the card worked.
+  const times = shared.length > 0 ? shared : half.times.filter((time) => theirs.includes(time));
+
+  const toggle = (id: string) => {
+    if (half.picks.includes(id)) return change({ picks: half.picks.filter((pick) => pick !== id) });
+    if (half.picks.length === MAX_PICKS) return setTrouble(`That's ${MAX_PICKS}. Put one back to swap it.`);
+    change({ picks: [...half.picks, id] });
+  };
+
+  const find = async () => {
+    if (!half.area) return setTrouble("Pick the part of town you'd leave from.");
+    setTrouble(null);
+    setFinding(true);
+    try {
+      setMade(await api.plan({ picks: half.picks, times, area: half.area, reach: half.reach }));
+      go("plans");
+    } catch (error) {
+      setTrouble(error instanceof Error ? error.message : "That didn't work. Try again in a moment.");
+    }
+    setFinding(false);
+  };
+
+  const set = async (plan: Plan) => {
+    setBusy(true);
+    setTrouble(null);
+    try {
+      await api.set(toChoice(plan), mode);
+      forget();
+      onSet(plan);
+    } catch (error) {
+      setTrouble(error instanceof Error ? error.message : "That didn't work. Try again in a moment.");
+      setBusy(false);
+    }
+  };
+
+  if (finding) {
+    return (
+      <Desk look={look}>
+        <Finding them={to} />
+      </Desk>
+    );
+  }
+
+  const step =
+    wanted === "plan" && !open
+      ? "plans"
+      : wanted === "plans" && !made
+        ? "reply"
+        : wanted === "from" && times.length === 0
+          ? "when"
+          : wanted;
+
+  switch (step) {
+    case "reply": {
+      const added = half.picks.filter((id) => !answer.picks.includes(id));
+      return (
+        <Desk look={look}>
+          <Screen
+            key="reply"
+            title={`${to} said yes!`}
+            lead={
+              shared.length > 0
+                ? `You're both free ${timesText(shared)}.`
+                : `None of your times worked for ${to}, but they sent some that do.`
+            }
+            foot={
+              <>
+                <Trouble>{trouble}</Trouble>
+                <MainButton onClick={() => go(times.length === 0 ? "when" : "from")}>Next</MainButton>
+              </>
+            }
+          >
+            <Party when={half.picks.length === 0 && (draftKey ? `${draftKey}:yes` : true)} />
+            {answer.note ? (
+              <div className="mb-7">
+                <Quote from={to}>{answer.note}</Quote>
+              </div>
+            ) : null}
+            <h2 className="text-xl font-black">What {to} feels like doing</h2>
+            <p className="mt-0.5 font-bold text-[var(--soft)]">Tap the ones you&apos;re into too.</p>
+            <ul className="mt-4 grid grid-cols-3 gap-x-3 gap-y-5">
+              {answer.picks.map((id) => (
+                <li key={id}>
+                  <Agree id={id} on={half.picks.includes(id)} look={look} onToggle={() => toggle(id)} />
+                </li>
+              ))}
+            </ul>
+            <h2 className="mt-8 text-xl font-black">And you?</h2>
+            <ul className="mt-3 grid grid-cols-3 gap-x-3 gap-y-5">
+              {added.map((id) => (
+                <li key={id}>
+                  <Agree id={id} on look={look} onToggle={() => toggle(id)} />
+                </li>
+              ))}
+              {half.picks.length < MAX_PICKS ? (
+                <li>
+                  <button
+                    type="button"
+                    onClick={() => go("add")}
+                    className="flex w-full flex-col items-center gap-1.5 rounded-2xl text-center"
+                  >
+                    <span className="grid aspect-square w-full max-w-[7.2rem] place-items-center p-[9%]">
+                      <span className="stuck pick grid h-full w-full place-items-center rounded-full">
+                        <Icon name="plus" className="h-9 w-9" />
+                      </span>
+                    </span>
+                    <span className="text-[0.95rem] font-black leading-[1.15]">Add an idea</span>
+                  </button>
+                </li>
+              ) : null}
+            </ul>
+            {answer.needs.length > 0 ? (
+              <p className="paper mt-8 rounded-lg px-5 py-4 font-bold leading-snug">
+                Good to know about {to}: {list(answer.needs.map((need) => NEED_NAMES[need].toLowerCase()))}. We plan
+                around that.
+              </p>
+            ) : null}
+          </Screen>
+        </Desk>
+      );
+    }
+
+    case "add":
+      return (
+        <Desk look={look}>
+          <Screen
+            key="add"
+            onBack={back}
+            title="What are you into?"
+            lead={`Up to ${MAX_PICKS}, with the ones you agreed on.`}
+            foot={
+              <>
+                <Trouble>{trouble}</Trouble>
+                <TrayBar
+                  picks={half.picks}
+                  max={MAX_PICKS}
+                  look={look}
+                  onRemove={toggle}
+                  next="Done"
+                  onNext={back}
+                />
+              </>
+            }
+          >
+            <IdeaSheet
+              ideas={ideasFor(shared.length > 0 ? shared : theirs)}
+              picks={half.picks}
+              onToggle={toggle}
+              look={look}
+            />
+          </Screen>
+        </Desk>
+      );
+
+    case "when":
+      return (
+        <Desk look={look}>
+          <Screen
+            key="when"
+            onBack={back}
+            title="Find a time"
+            lead={`${to} can do these. Tap the ones you could do too.`}
+            foot={
+              <>
+                <Trouble>{trouble}</Trouble>
+                <MainButton onClick={() => (times.length > 0 ? go("from") : setTrouble("Tap at least one time that works."))}>
+                  Next
+                </MainButton>
+              </>
+            }
+          >
+            <OfferedTimes offered={theirs} on={half.times} onChange={(next) => change({ times: next })} />
+          </Screen>
+        </Desk>
+      );
+
+    case "from":
+      return (
+        <Desk look={look}>
+          <Screen
+            key="from"
+            onBack={back}
+            title="Where are you coming from?"
+            lead={`We'll look for places between you and ${to}.`}
+            foot={
+              <>
+                <Trouble>{trouble}</Trouble>
+                <MainButton onClick={find}>Find our date</MainButton>
+              </>
+            }
+          >
+            <AreaPicker
+              label="Where you're coming from"
+              value={half.area}
+              onChange={(area) => change({ area })}
+              search={api.search}
+              locate={api.locate}
+            />
+            <p className="mt-4 flex items-start gap-2.5 font-bold leading-snug">
+              <Icon name="lock" className="mt-0.5 h-5 w-5" />
+              <span>{to} never sees this. You don&apos;t see theirs either, only how long it takes each of you.</span>
+            </p>
+            <ReachPicker value={half.reach} onChange={(reach) => change({ reach })} />
+          </Screen>
+        </Desk>
+      );
+
+    case "plans": {
+      const { plans, leftOut } = made!;
+      return (
+        <Desk look={look}>
+          <Screen
+            key="plans"
+            onBack={back}
+            title={
+              plans.length === 0 ? "Nothing fits yet" : plans.length === 1 ? "Here's your date" : `${NUMBERS[plans.length]} ways this could go`
+            }
+            lead={
+              plans.length === 0
+                ? "Try another idea, or go a little further."
+                : "Open one to change it. Nothing is sent until you say so."
+            }
+          >
+            <div className="grid gap-6">
+              {plans.map((plan) => (
+                <PlanTicket
+                  key={plan.id}
+                  plan={open?.id === plan.id ? open : plan}
+                  them={to}
+                  look={look}
+                  onOpen={() => {
+                    if (open?.id !== plan.id) setOpen(plan);
+                    go("plan");
+                  }}
+                />
+              ))}
+            </div>
+            {leftOut.length > 0 ? (
+              <div className="paper mt-8 rounded-lg px-5 py-4">
+                <h2 className="font-black">Not this time</h2>
+                <ul className="mt-1 grid gap-1 font-bold leading-snug text-[var(--faint)]">
+                  {leftOut.map((left) => (
+                    <li key={left.id}>{leftOutText(left, to)}.</li>
+                  ))}
+                </ul>
+                {leftOutNote && leftOut.some((left) => left.why === "place") ? (
+                  <p className="mt-2.5 font-bold leading-snug">{leftOutNote}</p>
+                ) : null}
+              </div>
+            ) : null}
+            <QuietButton className="mt-6" onClick={() => go("reply")}>
+              Change our ideas
+            </QuietButton>
+          </Screen>
+        </Desk>
+      );
+    }
+
+    case "plan": {
+      const plan = open!;
+      const setting: PlanSetting = {
+        timeZone,
+        asker: { ...half, times, area: half.area ?? view.half!.area },
+        asked: answer,
+      };
+      return (
+        <Desk look={look}>
+          <Screen
+            key="plan"
+            onBack={back}
+            title={plan.label}
+            foot={
+              <>
+                <Trouble>{trouble}</Trouble>
+                <MainButton busy={busy} onClick={() => set(plan)}>
+                  {busy ? "Setting the date" : "Make it a date"}
+                </MainButton>
+              </>
+            }
+          >
+            <PlanEditor
+              plan={plan}
+              setting={setting}
+              them={to}
+              look={look}
+              mode={mode}
+              onChange={setOpen}
+              onMode={setMode}
+            />
+          </Screen>
+        </Desk>
+      );
+    }
+  }
+}
+
+const NUMBERS = ["No", "One", "Two", "Three"] as const;
+
+/** One of their ideas. A heart means you're both into it. */
+function Agree({ id, on, look, onToggle }: { id: string; on: boolean; look: LookId; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      onClick={onToggle}
+      className="idea relative flex h-full w-full flex-col items-center rounded-2xl pb-1 text-center"
+    >
+      <Sticker id={id} look={look} className="max-w-[7.2rem]" />
+      {on ? (
+        <span className="stick absolute -right-0.5 -top-1 grid h-9 w-9 place-items-center rounded-full border-[2.5px] border-white bg-[var(--main)] text-[var(--on-main)]">
+          <Icon name="heart" filled className="h-5 w-5" />
+        </span>
+      ) : null}
+      <span className="mt-1.5 text-[0.95rem] font-black leading-[1.15]">{getActivity(id)?.name}</span>
+    </button>
+  );
+}
