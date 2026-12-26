@@ -32,4 +32,13 @@ describe("sunWarning", () => {
     expect(sunWarning("Scenic drive", 1300, sun)).toContain("sun's down");
     expect(sunWarning("Park picnic", 1100, sun)).toBeNull();
   });
+
+  it("knows the newer ideas too, in words that are true for all of them", () => {
+    expect(sunWarning("Drive-in movie", 1200, sun)).toBe("🌅 too early, it isn't dark until ~9:00 PM");
+    expect(sunWarning("Christmas lights", 1300, sun)).toBeNull();
+    expect(sunWarning("Kayaking", 1300, sun)).toContain("sun's down");
+    expect(sunWarning("Sunrise", 1300, sun)).toContain("sun's down");
+    expect(sunWarning("Sunrise", 360, sun)).toBeNull();
+    expect(sunWarning("Movie night in", 1300, sun)).toBeNull();
+  });
 });

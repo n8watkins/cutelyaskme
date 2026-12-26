@@ -1,5 +1,5 @@
 // Every date idea in the app, in one list. Add one here and everything else
-// picks it up: the sticker sheet, the plan maker and the list of pictures still
+// picks it up: the sticker sheet, both planners and the list of pictures still
 // to make. Its picture is public/art/activities/<id>.webp, and what to draw for
 // it goes in art/pictures.json (see art/STYLE_GUIDE.md).
 //

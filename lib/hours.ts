@@ -20,6 +20,38 @@ export type VenueDetails = {
   reviews: { rating: number; text: string; author: string; date: string }[];
 };
 
+type GooglePeriodPoint = { day: number; hour: number; minute: number };
+/** One stretch of opening hours as Google sends it. Days: 0=Sun. No close = always open. */
+export type GooglePeriod = { open: GooglePeriodPoint; close?: GooglePeriodPoint };
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** Google periods (day 0=Sun, hour/minute ints) → our OpenSlot (day 0=Mon, "HHMM"). */
+export function toOpenSlots(periods: GooglePeriod[]): OpenSlot[] {
+  // Always-open venues are one close-less period — without this expansion
+  // they'd map to hours: [] and render as "Closed", the opposite of reality.
+  if (periods.length === 1 && !periods[0].close) {
+    return Array.from({ length: 7 }, (_, day) => ({
+      day,
+      start: "0000",
+      end: "2400",
+      is_overnight: false,
+    }));
+  }
+  return periods
+    .filter((p) => p.close)
+    .map((p) => {
+      const day = (p.open.day + 6) % 7;
+      const closeDay = (p.close!.day + 6) % 7;
+      return {
+        day,
+        start: `${pad(p.open.hour)}${pad(p.open.minute)}`,
+        end: `${pad(p.close!.hour)}${pad(p.close!.minute)}`,
+        is_overnight: closeDay !== day,
+      };
+    });
+}
+
 /** "2026-06-20" → day index (0=Mon). */
 export function dayIndexFromDate(dateStr: string): number | null {
   const d = new Date(`${dateStr}T12:00:00`);

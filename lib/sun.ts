@@ -1,11 +1,14 @@
+import { ACTIVITIES } from "@/lib/activities";
 import { formatTime } from "@/lib/datetime";
 
-export const SUN_SENSITIVE: Record<string, "atSunset" | "needsDark" | "daylight"> = {
-  "Sunset view": "atSunset",
-  Stargazing: "needsDark",
-  "Scenic drive": "daylight",
-  "Park picnic": "daylight",
-};
+// We only know when the sun sets, so a sunrise is held to the same rule as the
+// rest of the day: not after dark.
+const RULES = { day: "daylight", sunrise: "daylight", sunset: "atSunset", dark: "needsDark" } as const;
+
+/** By name, like the maps in lib/venues.ts. Ideas that don't care aren't in it. */
+export const SUN_SENSITIVE: Record<string, "atSunset" | "needsDark" | "daylight"> = Object.fromEntries(
+  ACTIVITIES.flatMap(({ name, light }) => (light ? [[name, RULES[light]]] : [])),
+);
 
 // Flag a stop whose scheduled time fights the daylight (sunset is computed exactly).
 export function sunWarning(
@@ -22,7 +25,7 @@ export function sunWarning(
     return null;
   }
   if (kind === "needsDark") {
-    if (startMin < sun.dusk) return `🌅 too early for stars — dark ~${formatTime(sun.dusk)}`;
+    if (startMin < sun.dusk) return `🌅 too early, it isn't dark until ~${formatTime(sun.dusk)}`;
     return null;
   }
   if (startMin > sun.sunset) return `🌃 sun's down by then (~${formatTime(sun.sunset)})`;
