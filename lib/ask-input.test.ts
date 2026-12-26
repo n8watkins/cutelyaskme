@@ -96,7 +96,7 @@ describe("parseNewAsk", () => {
     expect(parse(newYearsEve, "UTC")).toBeNull();
   });
 
-  it("takes times up to sixty days ahead, each once, and at most twenty-eight", () => {
+  it("takes times up to sixty days ahead, each once, and at most three full weeks", () => {
     expect(parse({ times: ["2027-03-01/evening"] })).not.toBeNull();
     expect(parse({ times: ["2027-03-02/evening"] })).toBeNull();
     expect(parse({ times: [] })).toBeNull();
@@ -104,10 +104,12 @@ describe("parseNewAsk", () => {
     expect(parse({ times: ["2027-01-02/brunch"] })).toBeNull();
     expect(parse({ times: ["2027-02-30/evening"] })).toBeNull();
     expect(parse({ times: "2027-01-02/evening" })).toBeNull();
-    const month = (days: number) =>
-      Array.from({ length: days }, (_, day) => `2027-01-${String(day + 1).padStart(2, "0")}/night`);
-    expect(parse({ times: month(28) })?.ask.times).toHaveLength(28);
-    expect(parse({ times: month(29) })).toBeNull();
+    const weeks = Array.from({ length: 22 * 4 }, (_, index) => {
+      const day = String(Math.floor(index / 4) + 2).padStart(2, "0");
+      return `2027-01-${day}/${["morning", "afternoon", "evening", "night"][index % 4]}`;
+    });
+    expect(parse({ times: weeks.slice(0, 84) })?.ask.times).toHaveLength(84);
+    expect(parse({ times: weeks.slice(0, 85) })).toBeNull();
   });
 
   it("refuses anything that isn't an ask", () => {
@@ -130,7 +132,7 @@ describe("parseReply", () => {
 
   it("reads an answer and keeps only what we asked for", () => {
     expect(parse({ email: "sam@example.com" })).toEqual({
-      answer: { ...answer, area: { label: "Silver Lake", lat: 34.09, lng: -118.27 } },
+      answer: { ...answer, area: { label: "Silver Lake", lat: 34.1, lng: -118.25 } },
     });
   });
 
@@ -205,6 +207,11 @@ describe("parseHalf", () => {
     expect(parseHalf({ half: { ...half, times: ["2026-12-31/night"] } }, TODAY)).toBeNull();
     expect(parseHalf({ half: null }, TODAY)).toBeNull();
     expect(parseHalf(half, TODAY)).toBeNull();
+  });
+
+  it("only leaves out a day that is over when others are left", () => {
+    const times = ["2027-01-02/evening", "2026-12-31/night", "2027-01-01/morning"];
+    expect(parseHalf({ half: { ...half, times } }, TODAY)?.times).toEqual(["2027-01-01/morning", "2027-01-02/evening"]);
   });
 });
 

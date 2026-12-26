@@ -172,7 +172,7 @@ export function savePlans(
 
 /**
  * Turns one of the plans into the date and gives its id. Null when the date was
- * set already, or when newer plans have replaced the ones this came from.
+ * set already, or when newer plans have been saved since this ask was read.
  */
 export async function setDate(
   { invite, ask }: SavedAsk,
@@ -189,9 +189,11 @@ export async function setDate(
       args: [invite.id],
     });
     if (claimed.rowsAffected !== 1) return false;
-    // The date has its places now, so there is no more use for where they come from.
+    // The date has its places now, so there is no more use for where they come from,
+    // or for the plans, which say how far every place is from there.
     const cleared = await transaction.execute({
-      sql: "UPDATE asks SET answer = json_remove(answer, '$.area') WHERE invite_id = ? AND planned_at = ?",
+      sql: `UPDATE asks SET plans = NULL, answer = json_remove(answer, '$.area')
+        WHERE invite_id = ? AND planned_at = ?`,
       args: [invite.id, ask.plannedAt],
     });
     if (cleared.rowsAffected !== 1) return false;

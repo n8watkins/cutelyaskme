@@ -29,6 +29,11 @@ account.
   server, and it is deleted once the date is set.
 - The asker does see what the asked person needs ("vegetarian", "step-free") and
   their note. The screen says so.
+- Minutes to places on a map lead back to the point they were counted from, and the
+  asker can ask for new plans all day. So before the asked person's area is saved, it
+  moves to the middle of a square of 0.05 degrees, about three miles wide
+  (`lib/ask-input.ts`). That square is the most anyone can work out. The price is
+  minutes that are off by a few.
 - The link works like a key, and the asker has it too. So after the answer is in,
   the link shows the asked person's picks back, and nothing else about them.
 - Logs never carry a name, a token, an area or a note.
@@ -45,11 +50,11 @@ hold the types in `lib/flow/types.ts`.
 | `look` | An id from `lib/looks.ts` |
 | `times` | `TimeKey[]`, the times on the card |
 | `timezone` | IANA zone all the times are read in |
-| `answer` | `Answer`. `area` is removed once the date is set |
+| `answer` | `Answer`. `area` is only the square they come from, and is removed once the date is set |
 | `answered_at`, `answered_by` | `answered_by` is their user id when they were signed in |
 | `declined_at`, `decline_note` | A no, and what they said with it |
 | `half` | `AskerHalf` |
-| `plans` | `{ plans: Plan[], leftOut: LeftOut[] }`, places included |
+| `plans` | `{ plans: Plan[], leftOut: LeftOut[] }`, places included. Removed once the date is set |
 | `planned_at` | When the plans were made |
 
 The `invites` row works as before, with these meanings for a new ask:
@@ -75,10 +80,13 @@ Every route checks its caller and its body itself, and answers
 | `POST /api/areas` | Signed in, or with the token of an ask that is still open | `{ q }` or `{ lat, lng }`, and `token` | `{ areas: Area[] }` |
 
 - A reply counts once. After that, and once the date is set, the answer is 409.
+- Days that are over are left out of the times, because midnight can pass while
+  someone is choosing. Only a list with nothing left is refused.
 - `plans` may be asked for again while the date isn't set. It replaces the old ones.
+  A plan's id holds its time, so a choice from the old ones can't set another day.
 - `date` rebuilds the plan with `applyChoice`, so a browser can only pick what was
   on offer. In one transaction it creates `date_plans` and `plan_stops`, completes
-  the invite, removes the asked person's area, and queues `plan_ready`.
+  the invite, removes the asked person's area and the plans, and queues `plan_ready`.
 - `POST /api/plans`, the old planner's route, refuses an invite that has an ask.
 
 ## What a plan costs

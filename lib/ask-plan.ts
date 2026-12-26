@@ -23,7 +23,8 @@ export function planAsRows(planId: string, plan: Plan) {
     activity: nameOf(stop.id),
     durationMinutes: stop.end - stop.start,
     // A plan rounds every start up to five minutes. The wait goes in with the trip,
-    // so whoever adds these up again lands on the times the asker agreed to.
+    // so lib/date-end.ts, which adds these up, ends the date when the asker saw it end.
+    // The older planner leaves the trips out, so its times are too early for a date like this.
     travelMinutes: position === 0 ? 0 : stop.start - plan.stops[position - 1].end,
     venue: stop.place && JSON.stringify(venueOf(stop.place)),
     legMode: stop.hop?.by ?? ("drive" as const),
