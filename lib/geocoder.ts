@@ -5,8 +5,8 @@
 import { cacheGet, cacheSet } from "@/lib/place-cache";
 import { checkRateLimit } from "@/lib/rate-limit";
 
-/** The open map's servers turn away anyone who doesn't say what they are. */
-export const USER_AGENT = "CutelyAsk/1.0";
+/** The open map's servers turn away anyone who doesn't say what they are and where to find them. */
+export const USER_AGENT = "CutelyAsk/1.0 (https://cutelyaskme.n8builds.dev)";
 
 /** How long a person waits for somebody else's server before we go on without it. */
 export const TIME_LIMIT_MS = 8_000;
