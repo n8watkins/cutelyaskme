@@ -1,0 +1,83 @@
+/* The home page. Looks, letters and stickers come from components/flow/flow.css. */
+
+.home-title {
+  font-size: clamp(2.75rem, 11.4vw, 5.1rem);
+  line-height: 0.98;
+}
+
+.home-part {
+  max-width: 11em;
+  font-size: clamp(2.1rem, 8vw, 3.5rem);
+}
+
+.home-text {
+  max-width: 31rem;
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+/* A peeled sticker leaves white behind on a colored desk. On white paper it leaves a dent. */
+.peeled-paper .sticker {
+  filter: brightness(0);
+  opacity: 0.1;
+}
+
+/* --- The way between two parts: dots, and a note that travels along them. */
+
+.route {
+  position: relative;
+  height: clamp(7.5rem, 17vw, 13rem);
+  margin: 1.5rem 0;
+  container-type: size;
+  view-timeline: --route block;
+}
+
+.route-line {
+  fill: none;
+  stroke: var(--on-desk);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-dasharray: 0.1 14;
+  opacity: 0.5;
+}
+
+.route-note {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 4rem;
+  margin: -1.45rem 0 0 -2rem;
+  translate: calc((var(--from) + var(--to)) * 0.5cqw) 50cqh;
+  rotate: -8deg;
+}
+
+/* Which side it comes from and goes to, in hundredths of the width (see PATHS in Route.tsx). */
+.route-left { --from: 75; --to: 25; }
+.route-right { --from: 25; --to: 75; }
+.route-middle { --from: 25; --to: 50; }
+.route-right .route-note { rotate: 8deg; }
+
+/* Where the dots are at every eighth of the way. */
+@keyframes route {
+  0% { translate: calc(var(--from) * 1cqw) 0; }
+  12.5% { translate: calc((var(--from) + (var(--to) - var(--from)) * 0.043) * 1cqw) 19.55cqh; }
+  25% { translate: calc((var(--from) + (var(--to) - var(--from)) * 0.156) * 1cqw) 33.06cqh; }
+  37.5% { translate: calc((var(--from) + (var(--to) - var(--from)) * 0.316) * 1cqw) 42.54cqh; }
+  50% { translate: calc((var(--from) + var(--to)) * 0.5cqw) 50cqh; }
+  62.5% { translate: calc((var(--from) + (var(--to) - var(--from)) * 0.684) * 1cqw) 57.46cqh; }
+  75% { translate: calc((var(--from) + (var(--to) - var(--from)) * 0.844) * 1cqw) 66.94cqh; }
+  87.5% { translate: calc((var(--from) + (var(--to) - var(--from)) * 0.957) * 1cqw) 80.45cqh; }
+  100% { translate: calc(var(--to) * 1cqw) 100cqh; }
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .route-note {
+      animation: route linear both;
+      animation-timeline: --route;
+      animation-range: contain 0% cover 72%;
+    }
+  }
+}

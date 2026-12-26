@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 // Pages behind sign-in are left out: CI runs Clerk with placeholder keys.
 // Color contrast is known to fail on the older pages (white on the #ff7aaa primary
 // is 2.4:1) and is step 1 of docs/UX_PLAN_2026-11.md; turn the rule back on with
-// that sweep. The ask flow passes it.
+// that sweep. The home page and the ask flow pass it.
 const KNOWN_FAILING_RULES = ["color-contrast"];
 async function expectNoViolations(page: Page, knownFailing = KNOWN_FAILING_RULES) {
   const results = await new AxeBuilder({ page })
@@ -30,7 +30,7 @@ test.describe("accessibility", () => {
   test("home page", async ({ page }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expectNoViolations(page);
+    await expectNoViolations(page, []);
   });
 
   test("invite ask", async ({ page }) => {

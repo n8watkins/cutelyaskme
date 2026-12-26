@@ -2,6 +2,7 @@
 
 import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { DEMO_ZONE, demoPlans, demoStory } from "@/lib/flow/demo";
+import { startOfDemo } from "@/lib/flow/demo-start";
 import { nowIn } from "@/lib/flow/times";
 import type { Answer, Ask, AskerHalf, LeftOut, Plan } from "@/lib/flow/types";
 import { dateView, type DateMode } from "@/lib/flow/views";
@@ -63,7 +64,12 @@ export function Demo(props: DemoProps) {
 
 function Play({ intro, next }: DemoProps) {
   const [guess] = useState(() => nowIn(DEMO_ZONE));
-  const [story] = useState(() => demoStory(guess.today));
+  /** The card from the home page, if they wrote one there. */
+  const [kept] = useState(startOfDemo);
+  const [story] = useState(() => {
+    const made = demoStory(guess.today);
+    return { ...made, ask: { ...made.ask, ...kept } };
+  });
   const fresh: World = {
     ask: { ...story.ask, times: [] },
     made: false,
@@ -109,7 +115,7 @@ function Play({ intro, next }: DemoProps) {
     <NewAsk
       guess={guess}
       timeZone={DEMO_ZONE}
-      start={{ ...ask, look: null }}
+      start={{ ...ask, look: kept?.look ?? null }}
       sendLabel="Get my link"
       sendNote="In the app you sign in here, so the answer finds you."
       onSend={async (sent) => update({ ask: sent, made: true })}
