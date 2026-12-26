@@ -1,6 +1,8 @@
 import { auth } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
 import { areasAt, openInviteId, searchAreas } from "@/lib/area-search";
+import { callerCode } from "@/lib/caller-code";
+import { errorSummary, logError } from "@/lib/log";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 // "Roughly where are you coming from?" Someone answering an ask has no account,
@@ -8,11 +10,14 @@ import { checkRateLimit } from "@/lib/rate-limit";
 
 const MAX_BODY = 1_000;
 const MAX_TYPED = 80;
-// Plenty for someone who tries a few spellings, even if a screen asks as they type.
-const LIMIT = 120;
-const WINDOW_MS = 60 * 60 * 1000;
+const HOUR = 60 * 60 * 1000;
+// Looking up is a tap on a button, so twenty is plenty for someone who tries a few
+// spellings, and sixty leaves room for a whole café behind one address.
+const LOOKS_PER_PERSON = 20;
+const LOOKS_PER_CONNECTION = 60;
 
 const refuse = (status: number, message: string) => NextResponse.json({ message }, { status });
+const couldNotLook = () => refuse(503, "We couldn't look that up just now. Try again in a minute.");
 
 export async function POST(request: NextRequest) {
   const text = await request.text();
@@ -27,7 +32,15 @@ export async function POST(request: NextRequest) {
   const { q, lat, lng, token } = body ?? {};
 
   const { userId } = await auth();
-  const caller = userId ?? (typeof token === "string" ? await openInviteId(token) : null);
+  let caller = userId;
+  if (!caller && typeof token === "string") {
+    try {
+      caller = await openInviteId(token);
+    } catch (error) {
+      logError({ event: "area_search_failed", reason: "database_error", route: "/api/areas", error: errorSummary(error) });
+      return couldNotLook();
+    }
+  }
   if (!caller) return refuse(401, "Open the link you were sent again, or sign in.");
 
   const typed = typeof q === "string" ? q.trim() : "";
@@ -37,11 +50,12 @@ export async function POST(request: NextRequest) {
       : null;
   if ((!typed && !point) || typed.length > MAX_TYPED) return refuse(400, "Type a neighborhood or a town.");
 
-  if (!(await checkRateLimit(`areas:${caller}`, LIMIT, WINDOW_MS))) {
-    return refuse(429, "That's a lot of looking around. Try again in a little while.");
-  }
+  const mayLook =
+    (await checkRateLimit(`areas:${caller}`, LOOKS_PER_PERSON, HOUR)) &&
+    (await checkRateLimit(`areas-caller:${callerCode(request.headers)}`, LOOKS_PER_CONNECTION, HOUR));
+  if (!mayLook) return refuse(429, "That's a lot of looking around. Try again in a little while.");
 
   const areas = point && !typed ? await areasAt(point) : await searchAreas(typed);
-  if (!areas) return refuse(503, "We couldn't look that up just now. Try again in a minute.");
+  if (!areas) return couldNotLook();
   return NextResponse.json({ areas });
 }

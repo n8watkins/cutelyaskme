@@ -20,6 +20,14 @@ describe("areas", () => {
     expect(findAreas("nowhere at all")).toEqual([]);
   });
 
+  it("know the city itself by name, but never name a point by it", () => {
+    expect(findAreas("los angeles").map((area) => area.label)).toEqual(["Los Angeles", "East Los Angeles", "West Los Angeles"]);
+    // lib/flow/plan.ts looks for the town in an address on this list, and says the
+    // neighborhood when it isn't there. Half the addresses around here say Los Angeles.
+    expect(AREAS.map((area) => area.label)).not.toContain("Los Angeles");
+    expect(nearestArea(findAreas("los angeles")[0])?.label).toBe("Downtown LA");
+  });
+
   it("name a point by the closest one, unless nothing is close", () => {
     expect(nearestArea({ lat: 34.02, lng: -118.48 })?.label).toBe("Santa Monica");
     expect(nearestArea({ lat: 40.7, lng: -74 })).toBeNull();
