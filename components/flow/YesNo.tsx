@@ -6,6 +6,9 @@ import { party } from "./Party";
 
 /** Room to keep between No and everything else, in pixels. */
 const GAP = 14;
+/** How far it leans, in degrees, and what its corners need above and below for that. */
+const LEAN = 4;
+const CORNERS = 8;
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -18,11 +21,11 @@ function touches(a: Box, b: Box) {
 /** Somewhere else in the box: not on Yes, and not where it already is. */
 function escape(room: { width: number; height: number }, yes: Box, no: Box): { x: number; y: number } {
   const maxX = Math.max(0, room.width - no.width);
-  const maxY = Math.max(0, room.height - no.height);
-  let best = { x: no.x > maxX / 2 ? 0 : maxX, y: no.y > maxY / 2 ? 0 : maxY };
+  const maxY = Math.max(CORNERS, room.height - no.height - CORNERS);
+  let best = { x: no.x > maxX / 2 ? 0 : maxX, y: no.y > maxY / 2 ? CORNERS : maxY };
   let farthest = 0;
-  for (let attempt = 0; attempt < 40; attempt += 1) {
-    const spot = { x: Math.random() * maxX, y: Math.random() * maxY };
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    const spot = { x: Math.random() * maxX, y: CORNERS + Math.random() * (maxY - CORNERS) };
     if (touches({ ...no, ...spot }, yes)) continue;
     const far = Math.hypot(spot.x - no.x, spot.y - no.y);
     if (far > farthest) {
@@ -62,13 +65,13 @@ export function YesNo({ onYes }: { onYes: () => void }) {
       height: button.offsetHeight,
     });
     at.current = { x: next.x - button.offsetLeft, y: next.y - button.offsetTop };
-    button.style.transform = `translate(${at.current.x}px, ${at.current.y}px) rotate(${Math.round(Math.random() * 10 - 5)}deg)`;
+    button.style.transform = `translate(${at.current.x}px, ${at.current.y}px) rotate(${Math.round(Math.random() * 2 * LEAN - LEAN)}deg)`;
   }, [tries]);
 
   const dodge = () => setTries((count) => count + 1);
 
   return (
-    <div ref={room} className="relative h-48 w-full">
+    <div ref={room} className="relative h-[clamp(12.5rem,28svh,15rem)] w-full">
       <button
         ref={yes}
         type="button"

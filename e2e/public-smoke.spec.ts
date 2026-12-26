@@ -101,7 +101,7 @@ test.describe("public experience", () => {
       page.getByRole("heading", { level: 1, name: "This page got lost in the mail." }),
     ).toBeVisible();
     await expect(page.getByRole("link", { name: "Go home" })).toHaveAttribute("href", "/");
-    await expect(page.getByRole("link", { name: "Plan a date" })).toHaveAttribute("href", "/send");
+    await expect(page.getByRole("link", { name: "Ask someone out" })).toHaveAttribute("href", "/ask");
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
     ).toBe(true);

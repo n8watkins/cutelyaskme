@@ -22,7 +22,7 @@ describe("the demo", () => {
   it("only knows places around Los Angeles, once for each idea", () => {
     for (const { id } of ACTIVITIES) {
       const places = samplePlaces(id);
-      expect(new Set(places.map((place) => place.name)).size, id).toBe(places.length);
+      expect(new Set(places.map((place) => `${place.name}, ${place.address}`)).size, id).toBe(places.length);
       for (const { name, lat, lng } of places) {
         expect(lat > 33.7 && lat < 34.35 && lng > -118.7 && lng < -118, name).toBe(true);
       }

@@ -580,7 +580,11 @@
     overflow: hidden;
     border: 10px solid #120810;
     border-radius: 48px;
-    transition: opacity 200ms ease-out;
+    transition: box-shadow 200ms ease-out;
+  }
+
+  .phone-now {
+    box-shadow: 0 0 0 5px #ff7aaa;
   }
 
   .phone-screen {
