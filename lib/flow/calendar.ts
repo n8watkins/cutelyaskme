@@ -47,8 +47,9 @@ export function eventFile(date: DateView, them: string, link: string): string {
     "VERSION:2.0",
     "PRODID:-//Cutely Ask Me//EN",
     "BEGIN:VEVENT",
-    `UID:${stamp(date.day, date.start)}@cutelyaskme`,
-    `DTSTAMP:${stamp(date.day, date.start)}`,
+    `UID:${link.split("/").pop()}@cutelyaskme`,
+    // When this file was made, which has to be in UTC.
+    `DTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g, "")}`,
     `DTSTART:${stamp(date.day, date.start)}`,
     `DTEND:${stamp(date.day, date.end)}`,
     `SUMMARY:${icsEscape(title)}`,

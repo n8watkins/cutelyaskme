@@ -6,6 +6,10 @@ import { nowIn } from "@/lib/flow/times";
 
 export type Now = { today: string; minute: number };
 
+export function deviceZone(): string {
+  return Intl.DateTimeFormat().resolvedOptions().timeZone;
+}
+
 function everyMinute(changed: () => void) {
   const timer = setInterval(changed, 20_000);
   document.addEventListener("visibilitychange", changed);
@@ -21,7 +25,7 @@ function everyMinute(changed: () => void) {
  */
 export function useNow(timeZone: string | null, guess: Now): Now {
   const read = useCallback(() => {
-    const now = nowIn(timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone);
+    const now = nowIn(timeZone ?? deviceZone());
     return `${now.today}|${now.minute}`;
   }, [timeZone]);
   const text = useSyncExternalStore(everyMinute, read, () => `${guess.today}|${guess.minute}`);

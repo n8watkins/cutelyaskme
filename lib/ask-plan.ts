@@ -3,7 +3,7 @@ import { formatDateLabel } from "./date-options";
 import { formatTime } from "./datetime";
 import type { ItineraryJson } from "./db/schema";
 import { splitTime } from "./flow/times";
-import type { Place, Plan, Trip } from "./flow/types";
+import type { Place, Plan } from "./flow/types";
 import { legacyStopColumns, type NewPlanStop } from "./plan-stops";
 import { resolveZonedDateTime } from "./plan-time";
 import { legKey, type LegMode } from "./route-legs";
@@ -65,10 +65,11 @@ function nameOf(id: string): string {
   return getActivity(id)!.name;
 }
 
-/** The place as every other plan stores it. How far each of them has to go stays behind. */
+/** The place as every other plan stores it. How far each of them has to go and that day's hours stay behind. */
 function venueOf(place: Place): Venue {
-  const venue: Venue & { away?: Trip } = { ...place };
+  const venue: Venue & Partial<Place> = { ...place };
   delete venue.away;
+  delete venue.open;
   return venue;
 }
 

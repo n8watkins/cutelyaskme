@@ -96,25 +96,25 @@ export function reasonText(reason: Reason, them: string): string {
   }
 }
 
-/** Why something they picked isn't in any plan. */
-export function leftOutText({ id, why }: LeftOut, them: string): string {
+/** Why something they picked isn't in any plan. Goes behind its name, so it works for "Zoo" and "Whale watching" alike. */
+export function leftOutText(why: LeftOut["why"], them: string): string {
   switch (why) {
     case "time":
-      return `${ideaName(id)} doesn't work at the times you share`;
+      return "doesn't work at the times you share";
     case "season":
-      return `${ideaName(id)} is out of season on those days`;
+      return "out of season on those days";
     case "needs":
-      return `${ideaName(id)} doesn't fit what ${them} asked for`;
+      return `doesn't fit what ${them} asked for`;
     case "place":
-      return `We found nowhere for ${ideaInText(id)} between you two`;
+      return "nowhere between you two";
     case "closed":
-      return `Every place we found for ${ideaInText(id)} is closed then`;
+      return "every place we found is closed then";
     case "failed":
-      return `We couldn't look up places for ${ideaInText(id)} just now`;
+      return "we couldn't look up places just now";
     case "far":
-      return `${ideaName(id)} was too far from the rest`;
+      return "too far from the rest";
     case "room":
-      return `${ideaName(id)} didn't fit. Save it for next time`;
+      return "didn't fit, so save it for next time";
   }
 }
 

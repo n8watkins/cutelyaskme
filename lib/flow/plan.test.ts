@@ -309,6 +309,21 @@ describe("somewhere in between", () => {
     expect(haversineMiles(middle, SILVER_LAKE)).toBeCloseTo(haversineMiles(middle, SANTA_MONICA), 1);
   });
 
+  it("says where it is the way people there would", () => {
+    const around = (lat: number, lng: number, address: string) => {
+      const given = input();
+      const draft = draftPlans(given);
+      const everywhere = Object.fromEntries(
+        draft.searches.map(({ id }) => [id, [{ id, name: id, address, lat, lng, rating: 5 } as Venue]]),
+      );
+      return finishPlans(draft, everywhere).plans[0]?.near;
+    };
+    // Nearer to the middle of Palms than to the middle of its own town.
+    expect(around(34.0241, -118.3945, "9900 Culver Blvd, Culver City, CA 90232, USA")).toBe("Culver City");
+    // Nobody says "around Los Angeles" about one neighborhood of it.
+    expect(around(34.0869, -118.2702, "1 Sunset Blvd, Los Angeles, CA 90026, USA")).toBe("Silver Lake");
+  });
+
   it("looks nearer to whoever wants to travel less", () => {
     const middle = middleOf({ area: SILVER_LAKE, reach: 60 }, { area: SANTA_MONICA, reach: 15 });
     expect(haversineMiles(middle, SANTA_MONICA) * 3).toBeLessThan(haversineMiles(middle, SILVER_LAKE));
@@ -415,5 +430,7 @@ describe("changing a plan", () => {
     expect(costUpTo({ stops })).toBe(40);
     expect(costUpTo({ stops: [{ ...plan.stops[0], id: "fancy-dinner" }] })).toBeNull();
     expect(getActivity("fancy-dinner")?.cost).toBe(3);
+    // A coffee isn't a meal.
+    expect(costUpTo({ stops: [{ ...plan.stops[0], id: "coffee" }] })).toBe(10);
   });
 });

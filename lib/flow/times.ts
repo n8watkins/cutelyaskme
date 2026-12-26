@@ -140,3 +140,6 @@ export function nowIn(timeZone: string, at: Date = new Date()): { today: string;
     minute: Number(get("hour")) * 60 + Number(get("minute")),
   };
 }
+
+/** What time it probably is for someone whose time zone we don't know yet. Their page goes by their own clock after that. */
+export const likelyNow = () => nowIn("America/Los_Angeles");

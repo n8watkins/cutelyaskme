@@ -605,7 +605,7 @@ describe.sequential("the date", () => {
     ]);
     const venues = stops.map((stop) => JSON.parse(String(stop.venue)));
     expect(venues.map((venue) => venue.id)).toEqual([golf.place!.id, plans[0].stops[1].others[0].id]);
-    expect(venues.every((venue) => !("away" in venue))).toBe(true);
+    expect(venues.every((venue) => !("away" in venue) && !("open" in venue))).toBe(true);
 
     expect(await rows("SELECT status FROM invites WHERE id = ?", id)).toEqual([{ status: "completed" }]);
     // Both of them see the date the way Alex left it, each with their own way there.

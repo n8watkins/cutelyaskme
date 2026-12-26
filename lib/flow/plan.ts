@@ -1,5 +1,5 @@
 import { getActivity, type Activity } from "../activities";
-import { nearestArea } from "../areas";
+import { AREAS, nearestArea } from "../areas";
 import type { LatLng } from "../geo";
 import { dayIndexFromDate, openAround } from "../hours";
 import type { Venue } from "../venues";
@@ -231,11 +231,18 @@ function lay(
     time,
     start,
     end: at,
-    near: first ? (nearestArea(first)?.label ?? townIn(first.address)) : null,
+    near: first && partOfTown(first),
     trip,
     stops: laid,
     why: reasons(laid, trip, input, today),
   };
+}
+
+/** What people would call it. Its own town when we know it: the middle of Palms is nearer to downtown Culver City than the middle of Culver City is. */
+function partOfTown(place: Place): string | null {
+  const town = townIn(place.address);
+  const known = AREAS.some((area) => area.label === (town ?? place.address));
+  return known ? (town ?? place.address) : (nearestArea(place)?.label ?? town);
 }
 
 /** "2720 Main St, Santa Monica, CA 90405" is in Santa Monica. */
@@ -272,10 +279,13 @@ function reasons(
 export function costUpTo(plan: Pick<Plan, "stops">): number | null {
   const most = { 0: 0, 1: 20, 2: 50, 3: null } as const;
   let sum = 0;
-  for (const stop of plan.stops) {
-    const cost = most[getActivity(stop.id)?.cost ?? 0];
-    if (cost === null) return null;
-    sum += cost;
+  for (const { id } of plan.stops) {
+    const activity = getActivity(id);
+    if (!activity) continue;
+    // One coffee or one cone, where the rest can be a whole meal or a ticket.
+    const upTo = activity.slot === "treat" && activity.cost === 1 ? 10 : most[activity.cost];
+    if (upTo === null) return null;
+    sum += upTo;
   }
   return sum;
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { FlowPage } from "@/components/flow/FlowPage";
 import { SendDraft } from "@/components/flow/SendDraft";
+import { likelyNow } from "@/lib/flow/times";
 
 export const metadata: Metadata = {
   title: "Sending your ask - Cutely Ask Me",
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
 export default function SendAskPage() {
   return (
     <FlowPage>
-      <SendDraft />
+      <SendDraft guess={likelyNow()} />
     </FlowPage>
   );
 }

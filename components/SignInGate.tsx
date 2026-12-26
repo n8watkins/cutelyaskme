@@ -3,6 +3,8 @@
 import { useAuth, useClerk } from "@clerk/nextjs";
 import { useCallback, useEffect, useRef } from "react";
 import { SEND_ASK_PATH } from "@/lib/auth-routes";
+import { ReadyToSend } from "./flow/ReadyToSend";
+import type { Now } from "./flow/hooks";
 
 /**
  * Sign-in is a modal over the page the visitor asked for, never a separate
@@ -14,11 +16,13 @@ import { SEND_ASK_PATH } from "@/lib/auth-routes";
 export function SignInGate({
   returnTo,
   mode = "signIn",
+  guess,
 }: {
   returnTo: string;
   mode?: "signIn" | "signUp";
+  /** Only for an ask that's ready to send: the page then has the look of the ask. */
+  guess?: Now;
 }) {
-  const sending = returnTo === SEND_ASK_PATH;
   const clerk = useClerk();
   const { isLoaded, isSignedIn } = useAuth();
   const opened = useRef(false);
@@ -46,18 +50,20 @@ export function SignInGate({
     openSignIn();
   }, [isLoaded, isSignedIn, openSignIn, returnTo]);
 
+  if (guess && returnTo === SEND_ASK_PATH) {
+    return <ReadyToSend guess={guess} busy={!isLoaded} onSignIn={openSignIn} />;
+  }
+
   return (
     <main className="flex min-h-svh flex-col items-center justify-center px-4 py-12 text-center">
       <div className="mb-4 text-6xl" aria-hidden>
         💌
       </div>
       <h1 className="text-4xl font-black text-[#3a2530]">
-        {sending ? "Your ask is ready" : "Sign in to keep going"}
+        Sign in to keep going
       </h1>
       <p className="mt-2 max-w-xs text-[#7a5a68]">
-        {sending
-          ? "Sign in to get your link. The answer comes back to your account."
-          : "Plan a date, send an invite, and let them pick what sounds good."}
+        Plan a date, send an invite, and let them pick what sounds good.
       </p>
       <button
         type="button"
