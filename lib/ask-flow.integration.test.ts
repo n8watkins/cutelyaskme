@@ -67,7 +67,7 @@ const ASK: Ask = {
   times: ["2027-01-02/afternoon", "2027-01-02/evening", "2027-01-03/afternoon"],
 };
 /** No area we know has this name, so it can only turn up if we let it out. */
-const SAMS_AREA = { label: "Two streets from the pier", lat: 34.0123456, lng: -118.4912345 };
+const SAMS_AREA = { label: "Two streets from the pier", lat: 34.0323456, lng: -118.4912345 };
 const ANSWER: Answer = {
   picks: ["mini-golf", "taco-truck", "ice-cream"],
   times: ["2027-01-02/afternoon", "2027-01-02/evening"],
@@ -193,7 +193,7 @@ function expectNoArea(value: unknown) {
   const text = JSON.stringify(value);
   expect(text).not.toContain(SAMS_AREA.label);
   const numbers = text.match(/-?\d+(\.\d+)?/g) ?? [];
-  for (const secret of ["34.0123456", "-118.4912345", "34.01", "-118.49"]) {
+  for (const secret of ["34.0323456", "-118.4912345", "34.03", "-118.49", "34.05", "-118.5"]) {
     expect(numbers).not.toContain(secret);
   }
 }
@@ -363,7 +363,7 @@ describe.sequential("an answer", () => {
     expect(saved).toMatchObject({ answered_by: null, declined_at: null });
     expect(JSON.parse(String(saved.answer))).toEqual({
       ...ANSWER,
-      area: { label: SAMS_AREA.label, lat: 34.01, lng: -118.49 },
+      area: { label: SAMS_AREA.label, lat: 34.05, lng: -118.5 },
     });
   });
 
@@ -421,6 +421,24 @@ describe.sequential("an answer", () => {
     expect((await send(routes.reply, right, "", "198.51.100.99")).status).toBe(200);
   });
 
+  it("keeps the days that are left when midnight passes on the way", async () => {
+    const times: TimeKey[] = ["2026-12-29/night", "2027-01-02/evening", "2027-01-03/evening"];
+    // Two minutes to twelve in Los Angeles, and then two minutes past.
+    vi.setSystemTime(new Date("2026-12-30T07:58:00Z"));
+    const { id, token } = await newAsk({ times });
+    vi.setSystemTime(new Date("2026-12-30T08:02:00Z"));
+
+    session.userId = null;
+    expect(await send(routes.reply, { token, answer: { ...ANSWER, times: times.slice(0, 1) } })).toEqual(refusal(400));
+    expect((await send(routes.reply, { token, answer: { ...ANSWER, times } })).status).toBe(200);
+    session.userId = "alex-1";
+    expect((await send(routes.plans, { half: { ...HALF, times } }, id)).status).toBe(200);
+
+    const { ask } = (await asks.findAsk(id))!;
+    expect(ask.answer?.times).toEqual(times.slice(1));
+    expect(ask.half?.times).toEqual(times.slice(1));
+  });
+
   it("has one winner when two come in at the same moment", async () => {
     const { id } = await newAsk();
     const won = await Promise.all([
@@ -473,6 +491,14 @@ describe.sequential("the plans", () => {
       state: "sent",
       picks: ANSWER.picks,
     });
+  });
+
+  it("are the same for everyone who comes from the same few miles", async () => {
+    const plansFrom = async (lat: number, lng: number) => {
+      const { id } = await answeredAsk(null, {}, { area: { label: "Somewhere", lat, lng } });
+      return (await send(routes.plans, { half: HALF }, id)).body;
+    };
+    expect(await plansFrom(34.03, -118.47)).toEqual(await plansFrom(34.07, -118.43));
   });
 
   it("make way for new ones until the date is set", async () => {
@@ -594,6 +620,7 @@ describe.sequential("the date", () => {
     const [ask] = await rows("SELECT * FROM asks WHERE invite_id = ?", id);
     expect(JSON.parse(String(ask.answer))).not.toHaveProperty("area");
     expect(JSON.parse(String(ask.answer))).toMatchObject({ picks: ANSWER.picks, note: ANSWER.note });
+    expect(ask.plans).toBeNull();
     expectNoArea(ask);
     expectNoArea(await rows("SELECT * FROM date_plans WHERE id = ?", planId));
     expectNoArea(await rows("SELECT * FROM plan_stops WHERE plan_id = ?", planId));
@@ -639,6 +666,25 @@ describe.sequential("the date", () => {
     expect(after.invite.status).toBe("pending");
     expect(after.ask.answer?.area).toBeDefined();
     expect(await rows("SELECT id FROM date_plans WHERE invite_id = ?", id)).toEqual([]);
+  });
+
+  it("can't land on another day than the one Alex was looking at", async () => {
+    const times: TimeKey[] = ["2027-01-02/evening", "2027-01-03/evening"];
+    const { id } = await answeredAsk(null, {}, { times });
+    const choiceFor = async (time: TimeKey) => {
+      const { body } = await send(routes.plans, { half: { ...HALF, times: [time] } }, id);
+      return toChoice(body.plans[0]);
+    };
+    const saturday = await choiceFor(times[0]);
+    const sunday = await choiceFor(times[1]);
+    // The same places at the same hour, so only the plan itself can say which day it is.
+    expect(sunday).toEqual({ ...saturday, id: expect.any(String) });
+
+    expect(await send(routes.date, { choice: saturday, mode: "share" }, id)).toEqual(refusal(409));
+    expect((await send(routes.date, { choice: sunday, mode: "share" }, id)).status).toBe(200);
+    expect(await rows("SELECT selected_date FROM date_plans WHERE invite_id = ?", id)).toEqual([
+      { selected_date: "2027-01-03" },
+    ]);
   });
 
   it("goes to someone without an account by the link, not by email", async () => {
