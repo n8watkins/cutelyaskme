@@ -139,8 +139,8 @@ reuse, don't reinvent.
 | `components/sender/DateMap.tsx` | Google map: numbered stop pins, candidate pins, waypoints, search pin+radius, click-to-pick (A5), wheel-zoom modes |
 | `lib/venues.ts` | `Venue` type, and by name for all 151 ideas in `lib/activities.ts`: icons, Google queries, `NATURAL_PLACE_ACTIVITIES`, `NO_VENUE_ACTIVITIES`, durations |
 | `lib/place-search.ts` | The place searches: Google Places and Overpass, `place_cache`d and inside the daily budget. `lookUp` runs all the searches a draft from `lib/flow/plan.ts` asks for (tested) |
-| `lib/area-search.ts` + `src/app/api/areas/route.ts` | Names of neighborhoods and towns, typed or by position: the built-in list first, then Nominatim. Signed in, or with the token of an open ask (tested) |
-| `lib/geocoder.ts` | The one place that asks Nominatim |
+| `lib/area-search.ts` + `src/app/api/areas/route.ts` | Names of neighborhoods and towns from Nominatim, typed or by position. Around Los Angeles a position is named from `lib/areas.ts`, the list the browser searches by itself. Signed in, or with the token of an open ask (tested) |
+| `lib/geocoder.ts` | The one place that asks Nominatim: once a second for the whole app, and not at all for a minute after a 429 |
 | `lib/calendar.ts` | `buildGCalLink`, `buildItineraryText`, `icsEscape` (tested) |
 | `lib/datetime.ts` / `lib/sun.ts` / `lib/geo.ts` / `lib/hours.ts` | tested pure helpers (time parsing, sun warnings, haversine, Google Places hours/badges) |
 | `lib/itinerary.ts` | Deterministic timeline + Gemini notes/tips with validation (tested; used by plan PATCH + create) |

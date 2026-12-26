@@ -76,6 +76,9 @@ All pricing as of June 2026, Google Places as of December 2026. This is a person
 ### Geocoding — Nominatim + Overpass
 - Nominatim geocoding and area search + Overpass natural-place search: free,
   server-side, cached, with a proper User-Agent
+- Nominatim allows a whole app one request a second and blocks one that asks more.
+  `lib/geocoder.ts` keeps to that, so past a few people at once someone is told to
+  try again in a minute
 - Overpass's main server asks a whole app to stay under about 100 searches a day,
   and a commercial one to pay for a server or run its own. We count them
   (`/settings`) but don't stop at a number. A `dailyBudget` for `overpass` in
