@@ -10,7 +10,6 @@ import { DEMO_ASK_PATH } from "@/lib/landing";
 // is saved; "Yes" only points on to the full demo ask.
 export function HeroAsk() {
   const yesButtonRef = useRef<HTMLButtonElement>(null);
-  const askAreaRef = useRef<HTMLDivElement>(null);
   const [attempts, setAttempts] = useState(0);
   const [commentary, setCommentary] = useState("");
   const [saidYes, setSaidYes] = useState(false);
@@ -69,7 +68,7 @@ export function HeroAsk() {
               <p className="mt-4 text-balance text-2xl font-black leading-tight text-ink">
                 Will you go on a date with me?
               </p>
-              <div ref={askAreaRef} className="relative -mx-2 mt-2 grid min-h-56 place-items-center">
+              <div className="relative -mx-4 mt-2 grid min-h-56 place-items-center">
                 <button
                   ref={yesButtonRef}
                   type="button"
@@ -83,7 +82,7 @@ export function HeroAsk() {
                   yesButtonRef={yesButtonRef}
                   onAttempt={() => setAttempts((n) => n + 1)}
                   onCommentary={setCommentary}
-                  boundsRef={askAreaRef}
+                  bounded
                 />
               </div>
               <p aria-live="polite" className="min-h-6 text-sm font-black text-pink-strong">

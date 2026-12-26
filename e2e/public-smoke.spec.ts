@@ -126,6 +126,9 @@ test.describe("public experience", () => {
     await expect(
       page.getByText("Will you go on a date with me?"),
     ).toBeVisible();
+    // Only a link with a token saves anything, so this one says so all the way through.
+    const sample = page.getByText("This is a sample. Nothing you pick is saved.");
+    await expect(sample).toBeVisible();
 
     const accept = page.getByRole("button", { name: "Yes!" });
     const decline = page.getByRole("button", { name: "No", exact: true });
@@ -164,6 +167,7 @@ test.describe("public experience", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "What day feels sweet?" }),
     ).toBeVisible();
+    await expect(sample).toBeVisible();
     expect(pageErrors).toEqual([]);
     expect(
       consoleErrors.filter((message) => /hydration|React error #418/i.test(message)),
@@ -192,7 +196,7 @@ test.describe("public experience", () => {
         inviteId,
         token,
         "sender-playwright",
-        "Playwright",
+        "Anne-Marie 100%",
         "recipient@example.test",
         "Los Angeles, CA",
       ],
@@ -200,6 +204,8 @@ test.describe("public experience", () => {
 
     try {
       await page.goto(`/invite/${token}`);
+      // Their name, the way the sender typed it.
+      await expect(page.getByRole("heading", { level: 1, name: "Anne-Marie 100%...", exact: true })).toBeVisible();
       expect(
         await page.evaluate(() =>
           window.matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -207,6 +213,7 @@ test.describe("public experience", () => {
       ).toBe(true);
       await page.getByRole("button", { name: "Yes!" }).click();
       await expect(page.getByRole("heading", { name: "What day feels sweet?" })).toBeVisible();
+      await expect(page.getByText("This is a sample.")).toHaveCount(0);
       expect(
         await page.evaluate(() =>
           window.matchMedia("(prefers-reduced-motion: reduce)").matches,
