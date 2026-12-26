@@ -1,4 +1,5 @@
 import { formatTime } from "@/lib/datetime";
+import { addDays, isDate } from "@/lib/flow/times";
 import {
   buildLegNavUrl,
   buildRouteNavUrl,
@@ -108,17 +109,21 @@ export function buildGCalLink(
     return `${base}&text=${text}&location=${loc}&details=${det}`;
   }
 
-  const datePart = selectedDate.replace(/-/g, "");
-  const start = `${datePart}T${gcalTime(startMinutes)}`;
-  const end = `${datePart}T${gcalTime(endMinutes)}`;
+  const start = calendarTime(selectedDate, startMinutes);
+  const end = calendarTime(selectedDate, endMinutes);
 
   return `${base}&text=${text}&dates=${start}/${end}&location=${loc}&details=${det}`;
 }
 
-function gcalTime(minutes: number): string {
+/**
+ * Minutes into the date, the way calendars write it. Past midnight is the next day.
+ * A stored date can be anything, and one we can't read mustn't break the page.
+ */
+function calendarTime(date: string, minutes: number): string {
+  const day = isDate(date) ? addDays(date, Math.floor(minutes / 1440)) : date;
   const h = Math.floor(minutes / 60) % 24;
   const m = minutes % 60;
-  return `${h.toString().padStart(2, "0")}${m.toString().padStart(2, "0")}00`;
+  return `${day.replace(/-/g, "")}T${h.toString().padStart(2, "0")}${m.toString().padStart(2, "0")}00`;
 }
 
 const SINGLE_EVENT_TITLE = "💕 Date night";
@@ -183,10 +188,6 @@ export function buildGCalLinks(
   });
 }
 
-function icsDateTime(datePart: string, minutes: number): string {
-  return `${datePart}T${gcalTime(minutes)}`;
-}
-
 /**
  * The full .ics file content for the chosen mode — one all-evening VEVENT
  * ("single") or one VEVENT per stop ("per-stop"), in a single calendar.
@@ -203,7 +204,7 @@ export function buildICS(
     "METHOD:PUBLISH",
   ];
 
-  const datePart = (opts.selectedDate ?? new Date().toISOString().slice(0, 10)).replace(/-/g, "");
+  const date = opts.selectedDate ?? new Date().toISOString().slice(0, 10);
   const description = icsEscape(buildItineraryText(timeline, opts.planLink));
   const withVenue = timeline.filter((s) => s.venue);
 
@@ -212,8 +213,8 @@ export function buildICS(
     if (window) {
       lines.push(
         "BEGIN:VEVENT",
-        `DTSTART:${icsDateTime(datePart, window.startMinutes)}`,
-        `DTEND:${icsDateTime(datePart, window.endMinutes)}`,
+        `DTSTART:${calendarTime(date, window.startMinutes)}`,
+        `DTEND:${calendarTime(date, window.endMinutes)}`,
         `SUMMARY:${icsEscape(SINGLE_EVENT_TITLE)}`,
         `DESCRIPTION:${description}`,
         `LOCATION:${icsEscape(withVenue[0].venue!.address)}`,
@@ -226,8 +227,8 @@ export function buildICS(
       const nav = stopNavLine(withVenue, i);
       lines.push(
         "BEGIN:VEVENT",
-        `DTSTART:${icsDateTime(datePart, stop.startMinutes)}`,
-        `DTEND:${icsDateTime(datePart, stop.endMinutes)}`,
+        `DTSTART:${calendarTime(date, stop.startMinutes)}`,
+        `DTEND:${calendarTime(date, stop.endMinutes)}`,
         `SUMMARY:${icsEscape(`${stop.icon} ${stop.label} — ${stop.venue!.name}`)}`,
         `DESCRIPTION:${nav ? `${description}\\n${icsEscape(nav)}` : description}`,
         `LOCATION:${icsEscape(stop.venue!.address)}`,
