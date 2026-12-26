@@ -229,7 +229,7 @@ export function savePlans(
 
 /**
  * Turns one of the plans into the date and gives its id. Null when the date was
- * set already, or when newer plans have replaced the ones this came from.
+ * set already, or when newer plans have been saved since this ask was read.
  */
 export async function setDate(
   { invite, ask }: SavedAsk,
@@ -239,6 +239,7 @@ export async function setDate(
   const planId = crypto.randomUUID();
   const now = new Date().toISOString();
   const { columns, stops } = planAsRows(planId, plan);
+  const onlyChosen: Plan = { ...plan, stops: plan.stops.map((stop) => ({ ...stop, others: [] })) };
 
   const won = await allOrNothing(async (transaction) => {
     const claimed = await transaction.execute({
@@ -246,10 +247,12 @@ export async function setDate(
       args: [invite.id],
     });
     if (claimed.rowsAffected !== 1) return false;
-    // The date has its places now, so there is no more use for where they come from.
+    // The date has its places now, so there is no more use for where they come from,
+    // or for all the others, which say how far each one is from there.
     const kept = await transaction.execute({
-      sql: "UPDATE asks SET chosen = ?, answer = json_remove(answer, '$.area') WHERE invite_id = ? AND planned_at = ?",
-      args: [JSON.stringify({ plan, mode }), invite.id, ask.plannedAt],
+      sql: `UPDATE asks SET chosen = ?, plans = NULL, answer = json_remove(answer, '$.area')
+        WHERE invite_id = ? AND planned_at = ?`,
+      args: [JSON.stringify({ plan: onlyChosen, mode }), invite.id, ask.plannedAt],
     });
     if (kept.rowsAffected !== 1) return false;
 
@@ -277,12 +280,13 @@ export async function setDate(
 }
 
 /**
- * Forgets where people were coming from when no date came of it. Two months after
- * an answer, every day anyone could pick has gone by.
+ * Forgets where people were coming from when no date came of it, and the plans that
+ * were made from there. Two months after an answer, every day anyone could pick has
+ * gone by.
  */
 export async function forgetOldAreas(now: Date): Promise<void> {
   await getDbClient().execute({
-    sql: `UPDATE asks SET answer = json_remove(answer, '$.area')
+    sql: `UPDATE asks SET plans = NULL, answer = json_remove(answer, '$.area')
       WHERE answered_at < ? AND json_type(answer, '$.area') IS NOT NULL`,
     args: [new Date(now.getTime() - (MAX_DAYS_AHEAD + 2) * 24 * 60 * 60 * 1000).toISOString()],
   });

@@ -30,19 +30,27 @@ question to the date.
 
 When none of the offered times work, the asked person suggests their own and the
 asker picks one of those. When no plan fits, the asker can go further or change the
-ideas, and hears why each idea was left out.
+ideas, and hears why each idea was left out. When the maps didn't answer for one of
+them, "Look for places again" tries once more with the same answers.
 
-After the date it's a memory: `/ask/[id]` sends its asker on to `/plan/[id]`, where
-the photos and the scrapbook are.
+After the date it's a memory. `/ask/[id]` sends its asker on to `/plan/[id]`, where
+the photos and the scrapbook are. The asked person's link offers "Keep it, with
+photos", which puts the same page in their account once they sign in.
 
 ## Who sees what
 
 - **The asker never sees where the asked person is coming from.** Only about how
   long it takes them, to the nearest five minutes. The area never leaves the
   server. It is deleted once the date is set, or two months after the answer when
-  no date came of it (`forgetOldAreas`, which runs with the notifications).
+  no date came of it (`forgetOldAreas`, which runs with the notifications). The plans
+  that were made from it go at the same moment.
 - The asker does see what the asked person needs ("vegetarian", "step-free") and
   their note. The screen says so.
+- Minutes to places on a map lead back to the point they were counted from, and the
+  asker can ask for new plans all day. So before the asked person's area is saved, it
+  moves to the middle of a square of 0.05 degrees, about three miles wide
+  (`lib/ask-input.ts`). That square is the most anyone can work out. The price is
+  minutes that are off by a few.
 - The link works like a key, and the asker has it too. So after the answer is in,
   the link shows the asked person's picks back, and nothing else about them.
 - A surprise shows the asked person when and where to be, and the rest once the date
@@ -61,13 +69,13 @@ hold the types in `lib/flow/types.ts`.
 | `look` | An id from `lib/looks.ts` |
 | `times` | `TimeKey[]`, the times on the card |
 | `timezone` | IANA zone all the times are read in |
-| `answer` | `Answer`. `area` is removed once the date is set |
+| `answer` | `Answer`. `area` is only the square they come from, and is removed once the date is set |
 | `answered_at`, `answered_by` | `answered_by` is their user id when they were signed in |
 | `declined_at`, `decline_note` | A no, and what they said with it |
 | `half` | `AskerHalf` |
-| `plans` | `{ plans: Plan[], leftOut: LeftOut[] }`, places included |
+| `plans` | `{ plans: Plan[], leftOut: LeftOut[] }`, places included. Removed once the date is set |
 | `planned_at` | When the plans were made |
-| `chosen` | `{ plan: Plan, mode }`, the plan that became the date, as both of them see it |
+| `chosen` | `{ plan: Plan, mode }`, the plan that became the date, as both of them see it, without the places that weren't picked |
 
 The `invites` row works as before, with these meanings for a new ask:
 
@@ -96,10 +104,13 @@ weeks of four parts a day, and nothing more than 60 days ahead.
 | `POST /api/areas` | Signed in, or with the token of an ask that is still open | `{ q }` or `{ lat, lng }`, and `token` | `{ areas: Area[] }` |
 
 - A reply counts once. After that, and once the date is set, the answer is 409.
+- Days that are over are left out of the times, because midnight can pass while
+  someone is choosing. Only a list with nothing left is refused.
 - `plans` may be asked for again while the date isn't set. It replaces the old ones.
+  A plan's id holds its time, so a choice from the old ones can't set another day.
 - `date` rebuilds the plan with `applyChoice`, so a browser can only pick what was
   on offer. In one transaction it creates `date_plans` and `plan_stops`, completes
-  the invite, removes the asked person's area, and queues `plan_ready`.
+  the invite, removes the asked person's area and the plans, and queues `plan_ready`.
 - `POST /api/plans`, the old planner's route, refuses an invite that has an ask.
 
 ## What a plan costs

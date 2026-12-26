@@ -132,7 +132,7 @@ describe("parseReply", () => {
 
   it("reads an answer and keeps only what we asked for", () => {
     expect(parse({ email: "sam@example.com" })).toEqual({
-      answer: { ...answer, area: { label: "Silver Lake", lat: 34.09, lng: -118.27 } },
+      answer: { ...answer, area: { label: "Silver Lake", lat: 34.1, lng: -118.25 } },
     });
   });
 
@@ -211,6 +211,11 @@ describe("parseHalf", () => {
     expect(parseHalf({ half: { ...half, times: ["2026-12-31/night"] } }, TODAY)).toBeNull();
     expect(parseHalf({ half: null }, TODAY)).toBeNull();
     expect(parseHalf(half, TODAY)).toBeNull();
+  });
+
+  it("only leaves out a day that is over when others are left", () => {
+    const times = ["2027-01-02/evening", "2026-12-31/night", "2027-01-01/morning"];
+    expect(parseHalf({ half: { ...half, times } }, TODAY)?.times).toEqual(["2027-01-01/morning", "2027-01-02/evening"]);
   });
 });
 
