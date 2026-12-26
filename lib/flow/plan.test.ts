@@ -1,0 +1,287 @@
+import { describe, expect, it } from "vitest";
+import { getActivity } from "../activities";
+import { AREAS } from "../areas";
+import { haversineMiles } from "../geo";
+import { middleOf, choosePlaces, driveMinutes } from "./places";
+import {
+  canStartAt,
+  costUpTo,
+  draftPlans,
+  dropStop,
+  finishPlans,
+  startPlanAt,
+  swapPlace,
+  type Draft,
+  type PlanInput,
+} from "./plan";
+import { skyOver } from "./sky";
+import type { Place, Plan, TimeKey } from "./types";
+
+const area = (label: string) => AREAS.find((entry) => entry.label === label)!;
+const SILVER_LAKE = area("Silver Lake");
+const SANTA_MONICA = area("Santa Monica");
+
+const SAT_AFTERNOON: TimeKey = "2027-01-02/afternoon";
+const SAT_EVENING: TimeKey = "2027-01-02/evening";
+const SUN_AFTERNOON: TimeKey = "2027-01-03/afternoon";
+
+type Change = {
+  asker?: Partial<PlanInput["asker"]>;
+  asked?: Partial<PlanInput["asked"]>;
+  offered?: TimeKey[];
+};
+
+function input({ asker, asked, offered = [SAT_AFTERNOON, SAT_EVENING, SUN_AFTERNOON] }: Change = {}): PlanInput {
+  return {
+    today: "2026-12-29",
+    timeZone: "America/Los_Angeles",
+    offered,
+    asker: { picks: ["taco-truck", "arcade"], area: SILVER_LAKE, reach: 30, ...asker },
+    asked: {
+      picks: ["mini-golf", "taco-truck", "ice-cream"],
+      times: offered,
+      area: SANTA_MONICA,
+      reach: 30,
+      needs: [],
+      note: "",
+      ...asked,
+    },
+  };
+}
+
+/** Six made-up places for everything the draft asks for, scattered around the middle. */
+function pretendToSearch(draft: Draft, except: string[] = []): Record<string, Place[]> {
+  return Object.fromEntries(
+    draft.searches
+      .filter((search) => !except.includes(search.id))
+      .map((search, s) => [
+        search.id,
+        Array.from({ length: 6 }, (_, i) => ({
+          id: `${search.id}-${i}`,
+          name: `${search.id} ${i}`,
+          address: "1 Main St, Culver City, CA 90230, USA",
+          rating: 4 + ((s * 6 + i * 3) % 10) / 10,
+          priceLevel: 2 as const,
+          lat: search.near.lat + Math.sin(i * 2 + s) * 0.03,
+          lng: search.near.lng + Math.cos(i * 2 + s) * 0.03,
+        })),
+      ]),
+  );
+}
+
+function plansFor(given: PlanInput, except?: string[]) {
+  const draft = draftPlans(given);
+  return { draft, ...finishPlans(draft, pretendToSearch(draft, except)) };
+}
+
+const ids = (plan: Plan) => plan.stops.map((stop) => stop.id);
+
+describe("making plans", () => {
+  it("offers three different dates, built on what they both picked", () => {
+    const { plans } = plansFor(input());
+    expect(plans).toHaveLength(3);
+    expect(plans[0].label).toBe("Best match");
+    expect(ids(plans[0])).toContain("taco-truck");
+    expect(plans[0].why[0]).toEqual({ kind: "both", ids: ["taco-truck"] });
+    expect(new Set(plans.map((plan) => plan.label)).size).toBe(3);
+    expect(new Set(plans.map((plan) => `${plan.time} ${ids(plan).sort()}`)).size).toBe(3);
+  });
+
+  it("puts something in it for each of them when nothing matches", () => {
+    const { plans } = plansFor(input({ asker: { picks: ["bowling"] }, asked: { picks: ["ramen"] } }));
+    expect(ids(plans[0]).sort()).toEqual(["bowling", "ramen"]);
+    expect(plans[0].why[0]).toEqual({ kind: "each", asker: "bowling", asked: "ramen" });
+  });
+
+  it("only uses times both of them can do", () => {
+    const { plans } = plansFor(input({ asked: { times: [SUN_AFTERNOON, "2027-01-09/evening"] } }));
+    expect(plans.length).toBeGreaterThan(0);
+    for (const plan of plans) expect(plan.time).toBe(SUN_AFTERNOON);
+  });
+
+  it("makes nothing when no time works for both, instead of guessing", () => {
+    const { plans, draft } = plansFor(input({ asked: { times: ["2027-01-09/evening"] } }));
+    expect(plans).toEqual([]);
+    expect(draft.searches).toEqual([]);
+  });
+
+  it("starts each stop after the last one ends and the trip there", () => {
+    for (const plan of plansFor(input()).plans) {
+      expect(plan.start).toBe(plan.stops[0].start);
+      expect(plan.end).toBe(plan.stops.at(-1)!.end);
+      plan.stops.slice(1).forEach((stop, index) => {
+        expect(stop.start).toBeGreaterThanOrEqual(plan.stops[index].end + (stop.hop?.minutes ?? 0));
+      });
+    }
+  });
+
+  it("never looks up more than six things, however much they picked", () => {
+    const { draft } = plansFor(
+      input({
+        asker: { picks: ["museum", "sushi", "karaoke", "coffee", "bowling"] },
+        asked: { picks: ["mini-golf", "ramen", "bookstore", "ice-cream", "beach"] },
+      }),
+    );
+    expect(draft.searches.length).toBeLessThanOrEqual(6);
+  });
+
+  it("says which picks didn't fit, and why", () => {
+    const { leftOut } = plansFor(
+      input({
+        offered: [SAT_EVENING],
+        asker: { picks: ["bowling", "fancy-dinner", "bakery", "pumpkin-patch"] },
+        asked: { picks: ["taco-truck"], needs: ["quiet", "cheap"] },
+      }),
+    );
+    expect(leftOut).toContainEqual({ id: "bowling", why: "needs" });
+    expect(leftOut).toContainEqual({ id: "fancy-dinner", why: "needs" });
+    expect(leftOut).toContainEqual({ id: "bakery", why: "time" });
+    expect(leftOut).toContainEqual({ id: "pumpkin-patch", why: "season" });
+  });
+
+  it("drops a stop it found no place for, and says so", () => {
+    const { plans, leftOut } = plansFor(input(), ["mini-golf"]);
+    expect(plans.length).toBeGreaterThan(0);
+    for (const plan of plans) expect(ids(plan)).not.toContain("mini-golf");
+    expect(leftOut).toContainEqual({ id: "mini-golf", why: "place" });
+  });
+});
+
+describe("what someone needs", () => {
+  it("rules out the asker's ideas, never what they picked themselves", () => {
+    const { plans } = plansFor(
+      input({ asker: { picks: ["bowling", "bookstore"] }, asked: { picks: ["karaoke", "ramen"], needs: ["quiet"] } }),
+    );
+    const used = new Set(plans.flatMap(ids));
+    expect(used.has("bowling")).toBe(false);
+    expect(used.has("karaoke")).toBe(true);
+  });
+
+  it("goes into the search for food", () => {
+    const { draft, plans } = plansFor(
+      input({ asker: { picks: ["ramen"] }, asked: { picks: ["ramen", "arcade"], needs: ["vegetarian"] } }),
+    );
+    expect(draft.searches.find((search) => search.id === "ramen")?.words).toBe("vegetarian ramen restaurant");
+    expect(draft.searches.find((search) => search.id === "arcade")?.words).toBe("arcade");
+    expect(plans[0].why).toContainEqual({ kind: "needs", needs: ["vegetarian"] });
+  });
+
+  it("only plans an evening in when they both want one", () => {
+    const oneSided = plansFor(input({ asker: { picks: ["movie-in"] }, asked: { picks: ["ramen"] } }));
+    expect(oneSided.plans.flatMap(ids)).not.toContain("movie-in");
+    const both = plansFor(input({ asker: { picks: ["movie-in", "ramen"] }, asked: { picks: ["movie-in", "ramen"] } }));
+    expect(ids(both.plans[0])).toEqual(["ramen", "movie-in"]);
+  });
+});
+
+describe("the sky", () => {
+  it("knows when the sun sets on the plan's own clock", () => {
+    const winter = skyOver("2027-01-02", SANTA_MONICA, "America/Los_Angeles")!;
+    // 4:55 PM, give or take a few minutes.
+    expect(winter.sunset).toBeGreaterThan(16 * 60 + 45);
+    expect(winter.sunset).toBeLessThan(17 * 60 + 5);
+    expect(winter.dark).toBeGreaterThan(winter.sunset);
+    const summer = skyOver("2027-06-21", SANTA_MONICA, "America/Los_Angeles")!;
+    expect(summer.sunset).toBeGreaterThan(20 * 60);
+  });
+
+  it("gets them to the view before the sun goes down", () => {
+    const { plans } = plansFor(
+      input({ offered: [SAT_AFTERNOON], asker: { picks: ["sunset"] }, asked: { picks: ["sunset", "bookstore"] } }),
+    );
+    const sky = skyOver("2027-01-02", SANTA_MONICA, "America/Los_Angeles")!;
+    const stop = plans[0].stops.find((entry) => entry.id === "sunset")!;
+    expect(stop.start).toBeLessThan(sky.sunset);
+    expect(stop.end).toBeGreaterThan(sky.sunset);
+    expect(plans[0].why.some((reason) => reason.kind === "sunset")).toBe(true);
+  });
+
+  it("doesn't promise a sunset to people who are only free after it", () => {
+    const { plans, leftOut } = plansFor(
+      input({ offered: [SAT_EVENING], asker: { picks: ["sunset"] }, asked: { picks: ["sunset", "ramen"] } }),
+    );
+    expect(plans.flatMap(ids)).not.toContain("sunset");
+    expect(leftOut).toContainEqual({ id: "sunset", why: "time" });
+  });
+});
+
+describe("somewhere in between", () => {
+  it("looks halfway when they'd both go as far", () => {
+    const middle = middleOf({ area: SILVER_LAKE, reach: 30 }, { area: SANTA_MONICA, reach: 30 });
+    expect(haversineMiles(middle, SILVER_LAKE)).toBeCloseTo(haversineMiles(middle, SANTA_MONICA), 1);
+  });
+
+  it("looks nearer to whoever wants to travel less", () => {
+    const middle = middleOf({ area: SILVER_LAKE, reach: 60 }, { area: SANTA_MONICA, reach: 15 });
+    expect(haversineMiles(middle, SANTA_MONICA) * 3).toBeLessThan(haversineMiles(middle, SILVER_LAKE));
+  });
+
+  it("prefers a fair place over a slightly better one next to only one of them", () => {
+    const place = (id: string, lat: number, lng: number, rating: number): Place => ({
+      id,
+      name: id,
+      address: "",
+      rating,
+      priceLevel: 2,
+      lat,
+      lng,
+    });
+    const middle = middleOf({ area: SILVER_LAKE, reach: 30 }, { area: SANTA_MONICA, reach: 30 });
+    const [chosen] = choosePlaces(
+      [[place("next to one", SILVER_LAKE.lat, SILVER_LAKE.lng, 4.8), place("fair", middle.lat, middle.lng, 4.5)]],
+      { area: SILVER_LAKE, reach: 30 },
+      { area: SANTA_MONICA, reach: 30 },
+    );
+    expect(chosen?.id).toBe("fair");
+  });
+
+  it("tells each of them how long it takes, and admits when it's too far", () => {
+    const { plans } = plansFor(input({ asked: { reach: 15 }, asker: { reach: 15 } }));
+    const [plan] = plans;
+    const first = plan.stops[0].place!;
+    expect(plan.trip).toEqual({
+      asker: driveMinutes(SILVER_LAKE, first),
+      asked: driveMinutes(SANTA_MONICA, first),
+    });
+    expect(plan.why.some((reason) => reason.kind === "far")).toBe(true);
+  });
+});
+
+describe("changing a plan", () => {
+  const given = input();
+  const [plan] = plansFor(given).plans;
+
+  it("moves every stop when the start moves", () => {
+    const later = startPlanAt(plan, plan.start + 30, given);
+    expect(later.stops.map((stop) => stop.start)).toEqual(plan.stops.map((stop) => stop.start + 30));
+    expect(later.id).toBe(plan.id);
+    expect(later.label).toBe(plan.label);
+    expect(canStartAt(plan, plan.start + 30)).toBe(true);
+    expect(canStartAt(plan, 23 * 60)).toBe(false);
+  });
+
+  it("swaps a place and keeps the old one on offer", () => {
+    const [stop] = plan.stops;
+    const swapped = swapPlace(plan, 0, stop.others[0].id, given);
+    expect(swapped.stops[0].place?.id).toBe(stop.others[0].id);
+    expect(swapped.stops[0].others[0].id).toBe(stop.place!.id);
+    expect(swapped.trip?.asker).toBe(driveMinutes(SILVER_LAKE, stop.others[0]));
+    expect(swapPlace(plan, 0, "not one of them", given)).toBe(plan);
+  });
+
+  it("can drop a stop, but not the last one", () => {
+    const shorter = dropStop(plan, 1, given);
+    expect(shorter.stops).toHaveLength(plan.stops.length - 1);
+    expect(shorter.end).toBeLessThan(plan.end);
+    let one = plan;
+    while (one.stops.length > 1) one = dropStop(one, 0, given);
+    expect(dropStop(one, 0, given)).toBe(one);
+  });
+
+  it("adds up the most it might cost each of them", () => {
+    const stops = ["sunset", "taco-truck", "museum"].map((id) => ({ ...plan.stops[0], id }));
+    expect(costUpTo({ stops })).toBe(40);
+    expect(costUpTo({ stops: [{ ...plan.stops[0], id: "fancy-dinner" }] })).toBeNull();
+    expect(getActivity("fancy-dinner")?.cost).toBe(3);
+  });
+});
