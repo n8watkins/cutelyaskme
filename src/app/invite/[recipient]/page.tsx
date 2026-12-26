@@ -1,8 +1,15 @@
+import { auth } from "@clerk/nextjs/server";
+import { eq } from "drizzle-orm";
 import type { Metadata } from "next";
+import Link from "next/link";
+import { cache } from "react";
 import { DatePlanner } from "@/components/date-planner/DatePlanner";
+import { FlowPage } from "@/components/flow/FlowPage";
+import { LiveAskedSide } from "@/components/flow/LiveAskedSide";
+import { askedView, askState, findAskByToken } from "@/lib/asks";
 import { db } from "@/lib/db";
 import { invites } from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
+import { nowIn } from "@/lib/flow/times";
 import { formatName, formatRecipientName } from "@/lib/planner-copy";
 
 type InvitePageProps = {
@@ -12,16 +19,34 @@ type InvitePageProps = {
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// Unfurl copy for shared invite links. Name slugs are public (they're in the
-// URL), so we personalize those; opaque UUID tokens stay generic — no DB hit
-// for crawler/preview-bot requests.
+/** Once per request: the page needs it as much as the title does. */
+const findAsk = cache(findAskByToken);
+
+// What a link looks like in their messages. Name slugs are public (they're in
+// the URL), so those get the name. An ask gets the name of whoever sent it, which
+// is what makes someone open a link. Older invites stay generic.
 export async function generateMetadata({
   params,
 }: InvitePageProps): Promise<Metadata> {
   const { recipient } = await params;
 
   let name: string | null = null;
-  if (!UUID_RE.test(recipient)) {
+  if (UUID_RE.test(recipient)) {
+    const saved = await findAsk(recipient);
+    if (saved) {
+      const { fromName } = saved.ask;
+      const title =
+        askState(saved) === "set" ? `Your date with ${fromName}` : `${fromName} has a question for you`;
+      const description = "Tap to open. No app and no account needed.";
+      return {
+        title: `${title} - Cutely Ask Me`,
+        description,
+        robots: { index: false, follow: false },
+        openGraph: { title, description },
+        twitter: { card: "summary_large_image", title, description },
+      };
+    }
+  } else {
     try {
       const formatted = formatRecipientName(recipient);
       if (formatted !== "Hey") name = formatted;
@@ -48,6 +73,18 @@ export default async function InvitePage({ params }: InvitePageProps) {
   const { recipient } = await params;
 
   if (UUID_RE.test(recipient)) {
+    const saved = await findAsk(recipient);
+    if (saved) {
+      const { userId } = await auth();
+      return (
+        <FlowPage>
+          {userId === saved.invite.senderId ? <OwnAsk id={saved.invite.id} to={saved.invite.recipientName} /> : null}
+          <LiveAskedSide view={askedView(saved, new Date())} guess={nowIn(saved.ask.timezone)} />
+        </FlowPage>
+      );
+    }
+
+    // An invite from before the ask flow. Those keep the planner they started in.
     const [invite] = await db
       .select({ recipientName: invites.recipientName, status: invites.status, token: invites.token, location: invites.location, senderAvatarSrc: invites.senderAvatarSrc })
       .from(invites)
@@ -103,4 +140,16 @@ export default async function InvitePage({ params }: InvitePageProps) {
   }
 
   return <DatePlanner recipientName={formatRecipientName(recipient)} />;
+}
+
+/** They opened their own link to see what the other one gets. */
+function OwnAsk({ id, to }: { id: string; to: string }) {
+  return (
+    <p className="bg-[#2b1526] px-5 py-3 text-center font-bold leading-snug text-white">
+      This is what {to} sees.{" "}
+      <Link href={`/ask/${id}`} className="inline-block py-1 font-black underline decoration-2 underline-offset-4">
+        Back to your side
+      </Link>
+    </p>
+  );
 }

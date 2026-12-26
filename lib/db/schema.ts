@@ -2,6 +2,7 @@ import { text, integer, real, sqliteTable, unique, check } from "drizzle-orm/sql
 import { sql } from "drizzle-orm";
 import type { Area } from "../areas";
 import type { Answer, AskerHalf, LeftOut, Plan, TimeKey } from "../flow/types";
+import type { DateMode } from "../flow/views";
 import type { LookId } from "../looks";
 
 // A user's saved places (Home, partner's place, etc.) for quick reuse.
@@ -63,6 +64,9 @@ export const asks = sqliteTable(
     half: text("half", { mode: "json" }).$type<AskerHalf>(),
     plans: text("plans", { mode: "json" }).$type<{ plans: Plan[]; leftOut: LeftOut[] }>(),
     plannedAt: text("planned_at"),
+    // The one that became the date, as the asker changed it, and what the asked
+    // person gets to see of it.
+    chosen: text("chosen", { mode: "json" }).$type<{ plan: Plan; mode: DateMode }>(),
   },
   (table) => [
     check("asks_one_reply_check", sql`${table.answeredAt} IS NULL OR ${table.declinedAt} IS NULL`),

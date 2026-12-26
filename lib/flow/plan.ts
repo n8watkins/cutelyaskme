@@ -3,10 +3,10 @@ import { nearestArea } from "../areas";
 import type { LatLng } from "../geo";
 import { dayIndexFromDate, openAround } from "../hours";
 import type { Venue } from "../venues";
-import { bestStart, makeIdeas, wantedBy, type Idea } from "./ideas";
+import { bestStart, makeIdeas, soonest, wantedBy, type Idea } from "./ideas";
 import { choosePlaces, detour, hopsOf, isOpen, middleOf, rankPlaces, searchMiles, tripTo, type Side } from "./places";
 import { skyOver, type Sky } from "./sky";
-import { dayName, getPart, sharedTimes, splitTime, timeKey } from "./times";
+import { dayName, getPart, isAhead, sharedTimes, splitTime, timeKey } from "./times";
 import type { Answer, AskerHalf, LeftOut, Need, Place, Plan, PlanStop, Reason, TimeKey, Wanted } from "./types";
 
 // Turns two people's answers into up to three dates. In two steps, because
@@ -19,6 +19,8 @@ import type { Answer, AskerHalf, LeftOut, Need, Place, Plan, PlanStop, Reason, T
 export type PlanInput = {
   /** The first day a plan may use, "YYYY-MM-DD". */
   today: string;
+  /** The minute it is there now. Left out, all of today still counts. */
+  minute?: number;
   timeZone: string;
   asker: AskerHalf;
   asked: Answer;
@@ -59,11 +61,11 @@ function skies({ asker, timeZone }: PlanSetting): (date: string) => Sky | null {
 export function draftPlans(input: PlanInput): Draft {
   const asker = sideOf(input.asker);
   const asked = sideOf(input.asked);
-  const times = sharedTimes(input.asker.times, input.asked.times).filter(
-    (time) => splitTime(time).date >= input.today,
-  );
+  const { today, minute } = input;
+  const times = sharedTimes(input.asker.times, input.asked.times).filter((time) => isAhead(time, today, minute ?? 0));
   const { ideas, leftOut } = makeIdeas({
-    today: input.today,
+    today,
+    minute,
     times,
     asker: input.asker.picks,
     asked: input.asked.picks,
@@ -153,6 +155,7 @@ export function finishPlans(
         input,
         sky,
         idea.start,
+        { earliest: soonest(input, date) },
       );
       // So do the places that are closed when they'd get there.
       const shut = plan.stops.find((stop) => stop.place && !isOpen(stop.place, stop.start, stop.end));
@@ -198,7 +201,7 @@ function lay(
   input: PlanSetting,
   sky: (date: string) => Sky | null,
   fallback: number,
-  startAt?: number,
+  { startAt, earliest = 0 }: { startAt?: number; earliest?: number } = {},
 ): Omit<Plan, "id"> {
   const { date, part } = splitTime(time);
   const hops = hopsOf(stops.map((stop) => stop.place));
@@ -209,7 +212,7 @@ function lay(
   const today = sky(date);
   const start =
     startAt ??
-    bestStart(time, wanted, hops, today, !!after && both.includes(timeKey(date, after))) ??
+    bestStart(time, wanted, hops, today, !!after && both.includes(timeKey(date, after)), earliest) ??
     fallback;
 
   let at = start;
@@ -311,7 +314,7 @@ function label(plans: Plan[]): void {
 
 /** The same plan, starting earlier or later. */
 export function startPlanAt(plan: Plan, start: number, input: PlanSetting): Plan {
-  const moved = lay(plan.time, plan.stops, input, skies(input), plan.start, start);
+  const moved = lay(plan.time, plan.stops, input, skies(input), plan.start, { startAt: start });
   return { ...moved, id: plan.id, label: plan.label };
 }
 
@@ -328,7 +331,7 @@ export function swapPlace(plan: Plan, index: number, placeId: string, input: Pla
   if (!stop || !next || !stop.place) return plan;
   const others = [stop.place, ...stop.others.filter((place) => place.id !== placeId)];
   const stops = plan.stops.map((entry, at) => (at === index ? { ...entry, place: next, others } : entry));
-  const moved = lay(plan.time, stops, input, skies(input), plan.start, plan.start);
+  const moved = lay(plan.time, stops, input, skies(input), plan.start, { startAt: plan.start });
   return { ...moved, id: plan.id, label: plan.label };
 }
 
@@ -336,7 +339,7 @@ export function swapPlace(plan: Plan, index: number, placeId: string, input: Pla
 export function dropStop(plan: Plan, index: number, input: PlanSetting): Plan {
   if (plan.stops.length < 2) return plan;
   const stops = plan.stops.filter((_, at) => at !== index);
-  const moved = lay(plan.time, stops, input, skies(input), plan.start, plan.start);
+  const moved = lay(plan.time, stops, input, skies(input), plan.start, { startAt: plan.start });
   return { ...moved, id: plan.id, label: plan.label };
 }
 

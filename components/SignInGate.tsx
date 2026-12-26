@@ -2,6 +2,7 @@
 
 import { useAuth, useClerk } from "@clerk/nextjs";
 import { useCallback, useEffect, useRef } from "react";
+import { SEND_ASK_PATH } from "@/lib/auth-routes";
 
 /**
  * Sign-in is a modal over the page the visitor asked for, never a separate
@@ -17,6 +18,7 @@ export function SignInGate({
   returnTo: string;
   mode?: "signIn" | "signUp";
 }) {
+  const sending = returnTo === SEND_ASK_PATH;
   const clerk = useClerk();
   const { isLoaded, isSignedIn } = useAuth();
   const opened = useRef(false);
@@ -49,9 +51,13 @@ export function SignInGate({
       <div className="mb-4 text-6xl" aria-hidden>
         💌
       </div>
-      <h1 className="text-4xl font-black text-[#3a2530]">Sign in to keep going</h1>
-      <p className="mt-2 max-w-xs text-[#8a6a78]">
-        Plan a date, send an invite, and let them pick what sounds good.
+      <h1 className="text-4xl font-black text-[#3a2530]">
+        {sending ? "Your ask is ready" : "Sign in to keep going"}
+      </h1>
+      <p className="mt-2 max-w-xs text-[#7a5a68]">
+        {sending
+          ? "Sign in to get your link. The answer comes back to your account."
+          : "Plan a date, send an invite, and let them pick what sounds good."}
       </p>
       <button
         type="button"

@@ -12,6 +12,7 @@ CREATE TABLE `asks` (
 	`half` text,
 	`plans` text,
 	`planned_at` text,
+	`chosen` text,
 	FOREIGN KEY (`invite_id`) REFERENCES `invites`(`id`) ON UPDATE no action ON DELETE cascade,
 	CONSTRAINT `asks_one_reply_check` CHECK (`answered_at` IS NULL OR `declined_at` IS NULL)
 );

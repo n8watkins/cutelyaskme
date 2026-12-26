@@ -19,6 +19,7 @@ export function DateSet({
   look,
   link,
   timeZone,
+  over = false,
   celebrate = false,
   note,
   foot,
@@ -29,6 +30,8 @@ export function DateSet({
   /** Where to find this again, for the calendar. */
   link: string;
   timeZone: string;
+  /** It has been, so there's nothing left to put in a calendar. */
+  over?: boolean;
   /** Confetti: `true` for the moment it's set, or a key for once per phone. */
   celebrate?: boolean | string;
   note?: ReactNode;
@@ -47,7 +50,7 @@ export function DateSet({
   return (
     <Desk look={look}>
       <Screen
-        title="It's a date!"
+        title={over ? "That was your date" : "It's a date!"}
         lead={
           <>
             You and {them}, {dayName(date.day)} at {clock(date.start)}.
@@ -55,7 +58,7 @@ export function DateSet({
         }
         foot={foot}
       >
-        <Party when={celebrate} />
+        <Party when={over ? false : celebrate} />
         <div className="paper rounded-2xl p-5">
           <div className="flex items-center gap-4">
             <Sticker id="yes" look={look} className="tilt-c -my-2 max-w-[6.4rem] shrink-0" />
@@ -67,23 +70,27 @@ export function DateSet({
               {date.near ? <p className="font-bold leading-snug text-[var(--faint)]">Around {date.near}</p> : null}
             </div>
           </div>
-          <p className="mt-5 flex items-center gap-2 font-black">
-            <Icon name="calendar" className="h-5 w-5" />
-            Add it to your calendar
-          </p>
-          <div className="mt-3 grid grid-cols-2 gap-3">
-            <Pick on={false} onClick={saveFile}>
-              Apple
-            </Pick>
-            <a
-              href={googleEvent(date, them, link, timeZone)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="stuck pick inline-flex min-h-11 items-center justify-center rounded-full px-4 text-[0.98rem] font-extrabold"
-            >
-              Google
-            </a>
-          </div>
+          {over ? null : (
+            <>
+              <p className="mt-5 flex items-center gap-2 font-black">
+                <Icon name="calendar" className="h-5 w-5" />
+                Add it to your calendar
+              </p>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <Pick on={false} onClick={saveFile}>
+                  Apple
+                </Pick>
+                <a
+                  href={googleEvent(date, them, link, timeZone)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="stuck pick inline-flex min-h-11 items-center justify-center rounded-full px-4 text-[0.98rem] font-extrabold"
+                >
+                  Google
+                </a>
+              </div>
+            </>
+          )}
 
           {stops ? (
             <ol className="perforated mt-6 grid gap-4 pt-5">

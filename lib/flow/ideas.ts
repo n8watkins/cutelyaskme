@@ -12,6 +12,8 @@ export type Idea = { time: TimeKey; start: number; stops: Wanted[]; score: numbe
 
 export type IdeaInput = {
   today: string;
+  /** The minute it is there now. Left out, all of today still counts. */
+  minute?: number;
   /** Times both people can do. */
   times: readonly TimeKey[];
   asker: readonly string[];
@@ -22,6 +24,8 @@ export type IdeaInput = {
 
 /** Until we know the places, every trip between two stops counts as this long. */
 const TYPICAL_HOP = 12;
+/** Time to get ready and get going, for a date that's today. */
+const HEADS_UP_MINUTES = 60;
 const MAX_STOPS = 3;
 /** A theme park is a whole day. Nothing else goes past this. */
 const MAX_MINUTES = 330;
@@ -93,6 +97,11 @@ function startsFrom(first: number, stops: readonly Wanted[], hops: readonly (Hop
   return { starts, end: at };
 }
 
+/** The first minute of a day a date can still start. */
+export function soonest({ today, minute }: Pick<IdeaInput, "today" | "minute">, date: string): number {
+  return date === today && minute !== undefined ? minute + HEADS_UP_MINUTES : 0;
+}
+
 /**
  * The start closest to when we'd like to start that makes every stop work, or
  * null when nothing does. Always on a quarter of an hour.
@@ -103,13 +112,14 @@ export function bestStart(
   hops: readonly (Hop | null)[],
   sky: Sky | null,
   freeAfter: boolean,
+  earliest: number,
 ): number | null {
   const part = getPart(splitTime(time).part);
   const next = { morning: "afternoon", afternoon: "evening", evening: "night", night: "night" } as const;
   const over = freeAfter ? getPart(next[part.id]).over : part.over;
   // Sunrise is the one thing worth getting up for before the morning starts.
   const early = stops[0]?.activity.light === "sunrise" && sky ? sky.sunrise - 30 : part.from;
-  const from = Math.ceil(Math.min(part.from, early) / 15) * 15;
+  const from = Math.ceil(Math.max(earliest, Math.min(part.from, early)) / 15) * 15;
   const options: number[] = [];
   for (let at = from; at <= part.to - 30; at += 15) options.push(at);
   options.sort((a, b) => Math.abs(a - part.best) - Math.abs(b - part.best) || a - b);
@@ -208,7 +218,7 @@ function settle(time: TimeKey, mix: readonly Wanted[], input: IdeaInput): Idea |
   const hops = mix.map((_, index): Hop | null => (index ? { minutes: TYPICAL_HOP, by: "drive" } : null));
   let best: Idea | null = null;
   for (const stops of orders(mix)) {
-    const start = bestStart(time, stops, hops, sky, freeAfter);
+    const start = bestStart(time, stops, hops, sky, freeAfter, soonest(input, date));
     if (start === null) continue;
     const { starts } = startsFrom(start, stops, hops);
     const score = orderScore(stops, starts) - Math.abs(start - getPart(part).best) / 120;

@@ -166,6 +166,12 @@ function redeem(token: string) {
   return routes.redeem(new NextRequest(`http://localhost/api/invites/redeem?token=${token}`));
 }
 
+/** What the link shows, the way its page asks for it. */
+async function linkView(token: string, now = NOW) {
+  const saved = await asks.findAskByToken(token);
+  return saved && asks.askedView(saved, now);
+}
+
 /** Six made-up places for each search, scattered around where it looks. */
 function findSome(searches: readonly Search[]): Record<string, Venue[]> {
   return Object.fromEntries(
@@ -259,17 +265,19 @@ describe.sequential("an ask", () => {
       answer: null,
       half: null,
       made: null,
+      date: null,
       planId: null,
     });
-    expect(await asks.loadAskedView(token)).toEqual({
+    expect(await linkView(token)).toEqual({
       token,
       ask: ASK,
       timeZone: LA,
       state: "open",
       picks: [],
+      date: null,
     });
     expect(await asks.loadAskerView(id, "stranger-1")).toBeNull();
-    expect(await asks.loadAskedView("not-a-token")).toBeNull();
+    expect(await linkView("not-a-token")).toBeNull();
     expect(await rows("SELECT recipient_name, recipient_email, location, status FROM invites WHERE id = ?", id))
       .toEqual([{ recipient_name: "Sam", recipient_email: "", location: null, status: "pending" }]);
     expect(outside.emails).toEqual([]);
@@ -334,7 +342,7 @@ describe.sequential("an ask", () => {
   it("never puts its link in the logs, not even when it can't be read", async () => {
     const { token } = await newAsk();
     await client.execute("ALTER TABLE asks RENAME TO asks_away");
-    const failure = await asks.loadAskedView(token).catch((error: unknown) => error);
+    const failure = await linkView(token).catch((error: unknown) => error);
     await client.execute("ALTER TABLE asks_away RENAME TO asks");
 
     // An error nobody catches is logged the way inspect shows it.
@@ -353,7 +361,7 @@ describe.sequential("an answer", () => {
     expect(await send(routes.reply, { answer: ANSWER })).toEqual(refusal(400));
     expect(await send(routes.reply, { token, answer: { ...ANSWER, picks: [] } })).toEqual(refusal(400));
     expect(await send(routes.reply, { token, answer: { ...ANSWER, note: "x".repeat(9000) } })).toEqual(refusal(400));
-    expect((await asks.loadAskedView(token))?.state).toBe("open");
+    expect((await linkView(token))?.state).toBe("open");
 
     expect(await send(routes.reply, { token, answer: ANSWER })).toEqual({ status: 200, body: { ok: true } });
     expect(await send(routes.reply, { token, answer: { ...ANSWER, note: "Or not" } })).toEqual(refusal(409));
@@ -377,11 +385,11 @@ describe.sequential("an answer", () => {
 
     const view = await asks.loadAskerView(id, "alex-1");
     const { picks, times, reach, needs, note } = ANSWER;
-    expect(view).toMatchObject({ state: "yes", half: null, made: null, planId: null });
+    expect(view).toMatchObject({ state: "yes", half: null, made: null, date: null, planId: null });
     expect(view?.answer).toEqual({ picks, times, reach, needs, note });
     expectNoArea(view);
     // Alex has the link as well, so it only shows Sam what they picked.
-    expect(await asks.loadAskedView(token)).toEqual({ token, ask: ASK, timeZone: LA, state: "sent", picks });
+    expect(await linkView(token)).toEqual({ token, ask: ASK, timeZone: LA, state: "sent", picks, date: null });
   });
 
   it("can be a no, which ends it kindly", async () => {
@@ -397,7 +405,7 @@ describe.sequential("an answer", () => {
     expect(outside.emails[0].html).toContain("I'm seeing someone.<br>Thank you for asking");
     expect(await rows("SELECT status FROM invites WHERE id = ?", id)).toEqual([{ status: "cancelled" }]);
     expect(await asks.loadAskerView(id, "alex-1")).toMatchObject({ state: "no", note, answer: null });
-    expect(await asks.loadAskedView(token)).toMatchObject({ state: "no", picks: [] });
+    expect(await linkView(token)).toMatchObject({ state: "no", picks: [] });
 
     session.userId = "alex-1";
     expect(await send(routes.plans, { half: HALF }, id)).toEqual(refusal(409));
@@ -466,12 +474,13 @@ describe.sequential("the plans", () => {
     const view = await asks.loadAskerView(id, "alex-1");
     expect(view).toMatchObject({ state: "yes", half: HALF, made: body });
     expectNoArea(view);
-    expect(await asks.loadAskedView(token)).toEqual({
+    expect(await linkView(token)).toEqual({
       token,
       ask: ASK,
       timeZone: LA,
       state: "sent",
       picks: ANSWER.picks,
+      date: null,
     });
   });
 
@@ -517,7 +526,9 @@ describe.sequential("the plans", () => {
     const { status, body } = await send(routes.plans, { half: HALF }, id);
     expect(status).toBe(200);
     expect(body.plans).toEqual([]);
-    expect(body.leftOut).toContainEqual({ id: "arcade", why: "place" });
+    // One we couldn't look up, and one that isn't there, are different news.
+    expect(body.leftOut).toContainEqual({ id: "arcade", why: "failed" });
+    expect(body.leftOut).toContainEqual({ id: "mini-golf", why: "place" });
   });
 
   it("leave out the part of today that has gone by", async () => {
@@ -528,11 +539,17 @@ describe.sequential("the plans", () => {
     const { body } = await send(routes.plans, { half: { ...HALF, times } }, id);
     expect(body.plans.length).toBeGreaterThan(0);
     for (const plan of body.plans) expect(plan.time).toBe("2026-12-29/evening");
+
+    // Seven, so there is still an evening, but it starts an hour from now at the earliest.
+    vi.setSystemTime(new Date("2026-12-30T03:00:00Z"));
+    const { body: soon } = await send(routes.plans, { half: { ...HALF, times } }, id);
+    expect(soon.plans.length).toBeGreaterThan(0);
+    for (const plan of soon.plans) expect(plan.start).toBeGreaterThanOrEqual(20 * 60);
     expect((await asks.loadAskerView(id, "alex-1"))?.half?.times).toEqual(times);
 
     // Eleven at night, and nobody chose one in time.
     vi.setSystemTime(new Date("2026-12-30T07:00:00Z"));
-    const late = { choice: toChoice(body.plans[0]), mode: "share" };
+    const late = { choice: toChoice(soon.plans[0]), mode: "share" };
     expect(await send(routes.date, late, id)).toEqual(refusal(409));
     expect((await asks.loadAskerView(id, "alex-1"))?.state).toBe("yes");
   });
@@ -585,8 +602,20 @@ describe.sequential("the date", () => {
     expect(venues.every((venue) => !("away" in venue))).toBe(true);
 
     expect(await rows("SELECT status FROM invites WHERE id = ?", id)).toEqual([{ status: "completed" }]);
-    expect(await asks.loadAskerView(id, "alex-1")).toMatchObject({ state: "set", planId: body.planId });
-    expect(await asks.loadAskedView(token)).toMatchObject({ state: "set", picks: ANSWER.picks });
+    // Both of them see the date the way Alex left it, each with their own way there.
+    const date = { day: "2027-01-02", start: 19 * 60, end: tacos.end, near: chosen.near };
+    const places = chosen.stops.map((stop) => expect.objectContaining({ id: stop.id, start: stop.start }));
+    expect(await asks.loadAskerView(id, "alex-1")).toMatchObject({
+      state: "set",
+      planId: body.planId,
+      made: null,
+      date: { ...date, away: chosen.trip!.asker, stops: places },
+    });
+    expect(await linkView(token)).toMatchObject({
+      state: "set",
+      picks: ANSWER.picks,
+      date: { ...date, away: chosen.trip!.asked, stops: places },
+    });
   });
 
   it("forgets where Sam was coming from", async () => {
@@ -598,6 +627,45 @@ describe.sequential("the date", () => {
     expectNoArea(await rows("SELECT * FROM date_plans WHERE id = ?", planId));
     expectNoArea(await rows("SELECT * FROM plan_stops WHERE plan_id = ?", planId));
     expectNoArea(await asks.loadAskerView(id, "alex-1"));
+  });
+
+  it("keeps the places a surprise until it starts", async () => {
+    const { id, token, planId } = await setDate(null, "surprise");
+    const { date } = (await linkView(token))!;
+    expect(date).toMatchObject({ day: "2027-01-02", stops: null });
+    expect((await asks.loadAskerView(id, "alex-1"))?.date?.stops).not.toBeNull();
+
+    // Midnight in Los Angeles, plus the minute it starts.
+    const starts = Date.parse("2027-01-02T08:00:00Z") + date!.start * 60_000;
+    expect((await linkView(token, new Date(starts - 60_000)))?.date?.stops).toBeNull();
+    expect((await linkView(token, new Date(starts)))?.date?.stops).not.toBeNull();
+
+    // Called off, it stays a secret. Alex might want to use it another time.
+    expect((await send(routes.cancel, {}, planId)).status).toBe(200);
+    expect((await linkView(token, new Date(starts)))?.date?.stops).toBeNull();
+  });
+
+  it("shows on both sides when Alex calls it off, for good", async () => {
+    const { id, token, planId } = await setDate();
+    session.userId = "alex-1";
+    expect((await send(routes.cancel, {}, planId)).status).toBe(200);
+    expect(await asks.loadAskerView(id, "alex-1")).toMatchObject({ state: "off", planId, date: { day: "2027-01-02" } });
+    expect(await linkView(token)).toMatchObject({ state: "off", date: { day: "2027-01-02" } });
+    expect(await send(routes.plans, { half: HALF }, id)).toEqual(refusal(409));
+    expect(await send(routes.date, ANY_CHOICE, id)).toEqual(refusal(409));
+    expect(await send(routes.reply, { token, answer: ANSWER })).toEqual(refusal(403));
+  });
+
+  it("isn't set after two months, when we forget where Sam was coming from", async () => {
+    const { id } = await answeredAsk();
+    const later = (days: number) => new Date(NOW.getTime() + days * 24 * HOUR);
+    await asks.forgetOldAreas(later(61));
+    expect((await asks.findAsk(id))?.ask.answer?.area).toBeDefined();
+    await asks.forgetOldAreas(later(63));
+    const { answer } = (await asks.findAsk(id))!.ask;
+    expect(answer).not.toHaveProperty("area");
+    expect(answer).toMatchObject({ picks: ANSWER.picks, note: ANSWER.note });
+    expect(await send(routes.plans, { half: HALF }, id)).toEqual(refusal(409));
   });
 
   it("can only be something that was on offer, and only once", async () => {
@@ -697,7 +765,7 @@ describe.sequential("the date", () => {
       "sams-phone",
       "sam-1",
       expect.objectContaining({
-        url: `/plan/${planId}`,
+        url: `/invite/${token}`,
         body: "Alex has a date all planned for you ✨",
       }),
     );

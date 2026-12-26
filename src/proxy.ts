@@ -10,8 +10,9 @@ import { isPrototypeEnabled, isPrototypePath } from "@/lib/prototype";
 // Next 16 "proxy" file convention (formerly middleware.ts — identical behavior).
 // Only the sender's own pages require auth. /invite and /plan must stay public
 // so a recipient can open a shared link and respond WITHOUT an account — the
-// /plan page does its own per-viewer authorization. /login stays public too.
-const isProtected = createRouteMatcher(["/send(.*)", "/dashboard(.*)", "/settings(.*)"]);
+// /plan page does its own per-viewer authorization. /login stays public too, and
+// so does /ask: anyone can write an ask, and signs in when they send it.
+const isProtected = createRouteMatcher(["/ask/(.+)", "/send(.*)", "/dashboard(.*)", "/settings(.*)"]);
 
 export default clerkMiddleware(async (auth, request) => {
   // Signed-out visitors keep the URL they asked for: the page renders the
