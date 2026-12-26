@@ -38,6 +38,7 @@ const {
   promptsPage,
   readName,
   sharePicture,
+  SITE_PICTURE,
   sheetFor,
   stickersIn,
 } = await import(`data:text/javascript,${encodeURIComponent(outputFiles[0].text)}`);
@@ -151,9 +152,9 @@ async function save({ width, height, data }, file) {
 }
 
 /**
- * What a chat shows under a texted link: the card in every look, and the same desk
- * once it's a date. The browser draws them with the app's own styles, so run this
- * again after changing a look, its question or its couple.
+ * What a chat shows under a texted link: the card in every look, the same desk once
+ * it's a date, and one picture for the site itself. The browser draws them with the
+ * app's own styles, so run this again after changing a look, its question or its couple.
  */
 async function share() {
   const { chromium } = await import("@playwright/test");
@@ -162,41 +163,66 @@ async function share() {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
   try {
     const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
-    for (const look of LOOKS) {
-      for (const [kind, id, words] of [["ask", "ask", look.question], ["date", "yes", "It's a date!"]]) {
-        const sticker = await readFile(path.join(root, "public", picturePath(id, look.id)), "base64");
-        await page.setContent(shareCard(styles, look.id, sticker, words));
-        const letters = await page.evaluate(async () => {
-          await Promise.all([...document.images].map((image) => image.decode()));
-          return (await document.fonts.load("76px 'Bagel Fat One'")).length;
-        });
-        if (letters === 0) throw new Error("The letters come from Google Fonts and didn't load. Try again online.");
-        const to = path.join(root, "public", sharePicture(look.id, kind));
-        await mkdir(path.dirname(to), { recursive: true });
-        const { size } = await sharp(await page.screenshot()).png({ palette: true, effort: 10 }).toFile(to);
-        console.log(`${path.relative(root, to)}  ${Math.round(size / 1024)} KB`);
-      }
+    const draw = async (picture, look, content) => {
+      await page.setContent(sharePage(styles, look, content));
+      const letters = await page.evaluate(async () => {
+        await Promise.all([...document.images].map((image) => image.decode()));
+        return (await document.fonts.load("76px 'Bagel Fat One'")).length;
+      });
+      if (letters === 0) throw new Error("The letters come from Google Fonts and didn't load. Try again online.");
+      const to = path.join(root, "public", picture);
+      await mkdir(path.dirname(to), { recursive: true });
+      const { size } = await sharp(await page.screenshot()).png({ palette: true, effort: 10 }).toFile(to);
+      console.log(`${path.relative(root, to)}  ${Math.round(size / 1024)} KB`);
+    };
+    for (const { id, question } of LOOKS) {
+      await draw(sharePicture(id, "ask"), id, await shareCard("ask", id, question));
+      await draw(sharePicture(id, "date"), id, await shareCard("yes", id, "It's a date!"));
     }
+    await draw(SITE_PICTURE, LOOKS[0].id, await siteCard(LOOKS[0]));
   } finally {
     await browser.close();
   }
 }
 
-function shareCard(styles, look, sticker, words) {
+function sharePage(styles, look, content) {
   return `<!doctype html>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&display=block">
     <style>${styles}</style>
     <style>
       body { --font-bagel: "Bagel Fat One"; --font-nunito: sans-serif; margin: 0; height: 630px; display: grid; place-items: center; }
       .scallop { zoom: 2; box-sizing: border-box; width: 440px; padding: 14px 26px 30px; text-align: center; }
-      img { width: 218px; height: 218px; margin: -28px 0 -30px; }
-      p { margin: 0; font-size: 39px; line-height: 1.04; text-wrap: balance; }
+      .scallop img { width: 218px; height: 218px; margin: -28px 0 -30px; }
+      .scallop p { margin: 0; font-size: 39px; line-height: 1.04; text-wrap: balance; }
     </style>
-    <body class="flow" data-look="${look}">
-      <div class="scallop-shadow" style="rotate: -1.5deg">
-        <div class="scallop"><img src="data:image/webp;base64,${sticker}"><p class="flow-name">${words}</p></div>
-      </div>
-    </body>`;
+    <body class="flow" data-look="${look}">${content}</body>`;
+}
+
+async function sticker(id, look) {
+  const picture = await readFile(path.join(root, "public", picturePath(id, look)), "base64");
+  return `<img src="data:image/webp;base64,${picture}">`;
+}
+
+async function shareCard(id, look, words) {
+  return `
+    <div class="scallop-shadow" style="rotate: -1.5deg">
+      <div class="scallop">${await sticker(id, look)}<p class="flow-name">${words}</p></div>
+    </div>`;
+}
+
+/** The site's own: its name, a few ideas and the card. */
+async function siteCard({ id, question }) {
+  const ideas = await Promise.all(["taco-truck", "mini-golf", "stargazing"].map((idea) => sticker(idea, id)));
+  return `
+    <style>
+      body { grid-template-columns: 556px 1fr; justify-items: start; column-gap: 20px; padding: 0 0 0 68px; }
+      h1 { margin: 0; font-size: 138px; line-height: 1; }
+      .ideas { display: flex; margin: 26px 0 0 -14px; }
+      .ideas img { width: 178px; height: 178px; margin-right: -4px; }
+      .scallop { zoom: 1.13; }
+    </style>
+    <div><h1 class="flow-name">Cutely<br>Ask Me</h1><div class="ideas">${ideas.join("")}</div></div>
+    ${await shareCard("ask", id, question)}`;
 }
 
 async function status(look) {
