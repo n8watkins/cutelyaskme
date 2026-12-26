@@ -4,7 +4,7 @@
 //
 // Privacy: see lib/sentry-scrub.ts for the little that is sent.
 import type { CloudflareOptions } from "@sentry/cloudflare";
-import { scrubEvent } from "../lib/sentry-scrub";
+import { scrubBreadcrumb, scrubEvent } from "../lib/sentry-scrub";
 
 export function sentryOptions(env: { SENTRY_DSN?: string }): CloudflareOptions {
   return {
@@ -26,5 +26,6 @@ export function sentryOptions(env: { SENTRY_DSN?: string }): CloudflareOptions {
     },
     tracesSampleRate: 0,
     beforeSend: scrubEvent,
+    beforeBreadcrumb: scrubBreadcrumb,
   };
 }
