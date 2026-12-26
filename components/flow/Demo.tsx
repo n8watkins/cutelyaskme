@@ -262,7 +262,7 @@ function Play({ intro, next }: DemoProps) {
               {names[id]}
               {turn === id && !over ? <span className="demo-dot h-2.5 w-2.5 rounded-full" /> : null}
             </h2>
-            <Phone key={run} idle={turn !== id && !over}>
+            <Phone key={run} now={turn === id && !over}>
               {screen}
             </Phone>
           </section>
@@ -286,9 +286,10 @@ function Play({ intro, next }: DemoProps) {
   );
 }
 
-function Phone({ idle, children }: { idle: boolean; children: ReactNode }) {
+/** A computer shows both, so the one to tap next has a ring around it. */
+function Phone({ now, children }: { now: boolean; children: ReactNode }) {
   return (
-    <div className={`phone min-h-0 flex-1 lg:flex-none ${idle ? "lg:opacity-55" : ""}`}>
+    <div className={`phone min-h-0 flex-1 lg:flex-none ${now ? "phone-now" : ""}`}>
       <div data-scroller className="phone-screen relative h-full overflow-y-auto overscroll-contain">
         {children}
       </div>
