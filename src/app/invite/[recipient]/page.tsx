@@ -10,6 +10,8 @@ import { askedView, askState, findAskByToken } from "@/lib/asks";
 import { db } from "@/lib/db";
 import { invites } from "@/lib/db/schema";
 import { nowIn } from "@/lib/flow/times";
+import { getLook } from "@/lib/looks";
+import { sharePicture } from "@/lib/pictures";
 import { formatName, formatRecipientName } from "@/lib/planner-copy";
 
 type InvitePageProps = {
@@ -24,7 +26,8 @@ const findAsk = cache(findAskByToken);
 
 // What a link looks like in their messages. Name slugs are public (they're in
 // the URL), so those get the name. An ask gets the name of whoever sent it, which
-// is what makes someone open a link. Older invites stay generic.
+// is what makes someone open a link, and the card in the look they picked. Older
+// invites stay generic, with the picture from opengraph-image.tsx.
 export async function generateMetadata({
   params,
 }: InvitePageProps): Promise<Metadata> {
@@ -34,15 +37,21 @@ export async function generateMetadata({
   if (UUID_RE.test(recipient)) {
     const saved = await findAsk(recipient);
     if (saved) {
-      const { fromName } = saved.ask;
-      const title =
-        askState(saved) === "set" ? `Your date with ${fromName}` : `${fromName} has a question for you`;
+      const { fromName, look } = saved.ask;
+      const isSet = askState(saved) === "set";
+      const title = isSet ? `Your date with ${fromName}` : `${fromName} has a question for you`;
       const description = "Tap to open. No app and no account needed.";
+      const picture = {
+        url: sharePicture(look, isSet ? "date" : "ask"),
+        width: 1200,
+        height: 630,
+        alt: isSet ? "It's a date!" : getLook(look).question,
+      };
       return {
         title: `${title} - Cutely Ask Me`,
         description,
         robots: { index: false, follow: false },
-        openGraph: { title, description },
+        openGraph: { title, description, images: [picture] },
         twitter: { card: "summary_large_image", title, description },
       };
     }

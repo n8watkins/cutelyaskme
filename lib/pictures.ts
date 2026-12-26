@@ -16,6 +16,11 @@ export function picturePath(id: string, look?: LookId): string | null {
   return activities.has(id) ? `/art/activities/${id}.webp` : null;
 }
 
+/** What a chat shows under a texted link: the ask in its look, or that it's a date. Made by `npm run art:share`. */
+export function sharePicture(look: LookId, kind: "ask" | "date"): string {
+  return `/art/share/${look}-${kind}.png`;
+}
+
 /** Whether an idea has its drawing, to show those first. */
 export function isDrawn(id: string): boolean {
   return activities.has(id);
