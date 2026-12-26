@@ -92,6 +92,6 @@ export type Plan = {
 };
 
 /** Something they wanted that didn't make it into any plan, and why. */
-export type LeftOut = { id: string; why: "time" | "season" | "needs" | "place" | "room" };
+export type LeftOut = { id: string; why: "time" | "season" | "needs" | "place" | "far" | "room" };
 
 export type Wanted = { activity: Activity; from: From };
