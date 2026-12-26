@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cache } from "react";
-import { DatePlanner } from "@/components/date-planner/DatePlanner";
+import { LazyDatePlanner } from "@/components/date-planner/LazyDatePlanner";
 import { FlowPage } from "@/components/flow/FlowPage";
 import { LiveAskedSide } from "@/components/flow/LiveAskedSide";
 import { askedView, askState, findAskByToken } from "@/lib/asks";
@@ -130,7 +130,7 @@ export default async function InvitePage({ params }: InvitePageProps) {
     }
 
     return (
-      <DatePlanner
+      <LazyDatePlanner
         recipientName={formatName(invite.recipientName)}
         inviteToken={invite.token}
         location={invite.location ?? null}
@@ -139,7 +139,7 @@ export default async function InvitePage({ params }: InvitePageProps) {
     );
   }
 
-  return <DatePlanner recipientName={formatRecipientName(recipient)} />;
+  return <LazyDatePlanner recipientName={formatRecipientName(recipient)} />;
 }
 
 /** They opened their own link to see what the other one gets. */
