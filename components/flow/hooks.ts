@@ -86,7 +86,8 @@ export function keepDraft(key: string, draft: unknown) {
  * device. Without a key they last as long as the screen, which is what the demo
  * wants.
  *
- * `check` turns whatever was saved back into something safe to use.
+ * `check` turns whatever was saved back into something safe to use. To change part of
+ * it, set it with a function, so two changes at once don't undo each other.
  */
 export function useDraft<T>(key: string | null, initial: T, check: (saved: unknown) => T) {
   const text = useSyncExternalStore(
@@ -106,11 +107,12 @@ export function useDraft<T>(key: string | null, initial: T, check: (saved: unkno
   const value = key ? (saved ?? initial) : held;
 
   const set = useCallback(
-    (next: T) => {
-      if (key) save(key, JSON.stringify(next));
-      else setHeld(next);
+    (next: T | ((latest: T) => T)) => {
+      const after = (latest: T) => (next instanceof Function ? next(latest) : next);
+      if (key) keepDraft(key, after(readDraft(key, check) ?? initial));
+      else setHeld(after);
     },
-    [key],
+    [check, initial, key],
   );
   const clear = useCallback(() => {
     if (key) save(key, null);

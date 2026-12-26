@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, type ReactNode, type RefObject } from "react";
+import { useEffectEvent, useId, useLayoutEffect, type ReactNode, type RefObject } from "react";
 import { getLook, type LookId } from "@/lib/looks";
 import { Sticker } from "./Sticker";
 
@@ -79,6 +79,13 @@ function Blank({
   own?: boolean;
 }) {
   const id = useId();
+  // On a slow connection someone can write a name before the page is live. Keep it.
+  const takeOver = useEffectEvent(() => {
+    const written = inputRef.current?.value;
+    if (written && written !== value) onChange(written);
+  });
+  useLayoutEffect(() => takeOver(), []);
+
   return (
     <div className={line}>
       <label htmlFor={id} className="text-xl text-[var(--faint)]">
