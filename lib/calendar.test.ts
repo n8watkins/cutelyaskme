@@ -31,6 +31,9 @@ describe("buildGCalLink", () => {
     expect(url).not.toContain("dates=");
     expect(url).toContain("text=Coffee");
   });
+  it("copes with a date it can't read (older plans)", () => {
+    expect(buildGCalLink("Coffee", 1380, 1500, "loc", "someday", "d")).toContain("dates=somedayT230000/somedayT010000");
+  });
 });
 
 describe("buildItineraryText", () => {
@@ -242,5 +245,31 @@ describe("buildICS", () => {
     // the URL's commas must be ICS-escaped inside DESCRIPTION
     expect(ics).toContain("travelmode=walking");
     expect(ics).toContain("origin=Blue+Bottle%2C+37.7955%2C-122.4005");
+  });
+});
+
+describe("a date that runs past midnight", () => {
+  // A movie from nine on New Year's Eve, then tacos, then one more stop in the new year.
+  const late: CalendarStop[] = [
+    { ...stops[0], key: "Movie", startMinutes: 21 * 60, endMinutes: 23 * 60 + 15 },
+    { ...stops[0], key: "Taco truck", startMinutes: 23 * 60 + 25, endMinutes: 24 * 60 + 10 },
+    { ...stops[0], key: "Coffee", startMinutes: 24 * 60 + 15, endMinutes: 25 * 60 },
+  ];
+  const opts = { selectedDate: "2026-12-31", planId: "p1", planLink: "https://x/plan/1" };
+
+  it("ends on the next day", () => {
+    const ics = buildICS(late, { ...opts, mode: "single" });
+    expect(ics).toContain("DTSTART:20261231T210000\r\nDTEND:20270101T010000");
+    const [link] = buildGCalLinks(late, { ...opts, mode: "single" });
+    expect(link.url).toContain("dates=20261231T210000/20270101T010000");
+  });
+
+  it("puts every stop on the day it is on", () => {
+    const ics = buildICS(late, { ...opts, mode: "per-stop" });
+    expect(ics).toContain("DTSTART:20261231T210000\r\nDTEND:20261231T231500");
+    expect(ics).toContain("DTSTART:20261231T232500\r\nDTEND:20270101T001000");
+    expect(ics).toContain("DTSTART:20270101T001500\r\nDTEND:20270101T010000");
+    const links = buildGCalLinks(late, { ...opts, mode: "per-stop" });
+    expect(links[2].url).toContain("dates=20270101T001500/20270101T010000");
   });
 });

@@ -64,7 +64,10 @@ export async function POST(
       }
     }
 
-    const made = finishPlans(draft, places, failed);
+    const { plans, leftOut } = finishPlans(draft, places, failed);
+    // Every round counts from plan-1 again. With its time in the id, a plan from an
+    // earlier round can't be taken for one on another day.
+    const made = { plans: plans.map((plan) => ({ ...plan, id: `${plan.id}/${plan.time}` })), leftOut };
     if (!(await savePlans(id, half, made))) {
       return NextResponse.json({ message: CANNOT_PLAN.set }, { status: 409 });
     }

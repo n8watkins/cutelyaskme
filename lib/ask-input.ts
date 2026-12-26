@@ -78,7 +78,7 @@ export function parseReply(body: unknown, today: string): Reply | null {
   const { answer, decline, note } = fieldsOf(body);
   if (decline === undefined) {
     const read = answerOf(answer, today);
-    return read && { answer: read };
+    return read && { answer: { ...read, area: roughly(read.area) } };
   }
   const said = noteOf(note);
   return decline === true && answer === undefined && said !== null ? { decline, note: said } : null;
@@ -123,16 +123,13 @@ function halfOf(value: unknown, today: string): AskerHalf | null {
 }
 
 /**
- * Days that are over don't count. A part of today that has just gone by does: it
- * may have been fine when they picked it, and the plans leave it out anyway.
+ * Days that are over are left out: midnight can pass while someone is choosing. A
+ * part of today that has just gone by stays, and the plans leave that out.
  */
 function timesOf(value: unknown, today: string): TimeKey[] | null {
-  const times = listOf(value, isTimeKey, MAX_TIMES);
+  const times = listOf(value, isTimeKey, MAX_TIMES)?.filter((time) => splitTime(time).date >= today);
   if (!times?.length) return null;
-  const close = times.every((time) => {
-    const days = daysBetween(today, splitTime(time).date);
-    return days >= 0 && days <= MAX_DAYS_AHEAD;
-  });
+  const close = times.every((time) => daysBetween(today, splitTime(time).date) <= MAX_DAYS_AHEAD);
   return close ? sortTimes(times) : null;
 }
 
@@ -142,6 +139,16 @@ function areaOf(value: unknown): Area | null {
   const lat = coordinateOf(fields.lat, 90);
   const lng = coordinateOf(fields.lng, 180);
   return label && lat !== null && lng !== null ? { label, lat, lng } : null;
+}
+
+/**
+ * The middle of a square about three miles wide, for the asked person. The asker
+ * gets minutes to places on a map and can ask for new plans all day, which leads
+ * back to the point the minutes were counted from (docs/ask-flow.md, "Who sees what").
+ */
+function roughly(area: Area): Area {
+  const toGrid = (degrees: number) => Math.round(degrees * 20) / 20;
+  return { ...area, lat: toGrid(area.lat), lng: toGrid(area.lng) };
 }
 
 /** Two decimals is about a kilometer: plenty for a travel time, no use for finding a door. */
