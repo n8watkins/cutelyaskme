@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { ACTIVITIES, activitiesOn, getActivityByName, GROUPS, seasonsOn } from "./activities";
 import pictures from "../art/pictures.json";
-import { ACTIVITY_ICONS } from "./venues";
+
+// Written out, because these are saved in people's plans and can't be renamed.
+const FIRST_NAMES = [
+  "Coffee", "Movie", "Arcade", "Bookstore", "Drinks", "Photo booth", "Mini golf",
+  "Sunset view", "Gallery stroll", "Park picnic", "Thrift browse", "Record store",
+  "Plant shop", "Museum", "Board games", "Karaoke", "Live music", "Stargazing",
+  "Scenic drive", "Tea stop", "Surprise ending",
+];
 
 describe("the list of date ideas", () => {
   it("has about 150 of them, each with its own id and name", () => {
@@ -12,7 +19,7 @@ describe("the list of date ideas", () => {
   });
 
   it("keeps every name the first planner saved in people's plans", () => {
-    for (const name of Object.keys(ACTIVITY_ICONS)) expect(getActivityByName(name), name).toBeDefined();
+    for (const name of FIRST_NAMES) expect(getActivityByName(name), name).toBeDefined();
   });
 
   it("says when each one works and how long it takes", () => {
