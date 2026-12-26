@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { areasAt, openInviteId, searchAreas } from "@/lib/area-search";
 import { callerCode } from "@/lib/caller-code";
 import { errorSummary, logError } from "@/lib/log";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { rateLimit } from "@/lib/rate-limit";
 
 // "Roughly where are you coming from?" Someone answering an ask has no account,
 // so the token of an open ask lets them in too. Nothing they type is logged.
@@ -50,10 +50,12 @@ export async function POST(request: NextRequest) {
       : null;
   if ((!typed && !point) || typed.length > MAX_TYPED) return refuse(400, "Type a neighborhood or a town.");
 
-  const mayLook =
-    (await checkRateLimit(`areas:${caller}`, LOOKS_PER_PERSON, HOUR)) &&
-    (await checkRateLimit(`areas-caller:${callerCode(request.headers)}`, LOOKS_PER_CONNECTION, HOUR));
-  if (!mayLook) return refuse(429, "That's a lot of looking around. Try again in a little while.");
+  let limit = await rateLimit(`areas:${caller}`, LOOKS_PER_PERSON, HOUR);
+  if (limit === "allowed") {
+    limit = await rateLimit(`areas-caller:${callerCode(request.headers)}`, LOOKS_PER_CONNECTION, HOUR);
+  }
+  if (limit === "unknown") return couldNotLook();
+  if (limit === "too many") return refuse(429, "That's a lot of looking around. Try again in a little while.");
 
   const areas = point && !typed ? await areasAt(point) : await searchAreas(typed);
   if (!areas) return couldNotLook();

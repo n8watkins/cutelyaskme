@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   /** How many calls a service has for the day. No limit if it isn't in here. */
   budget: {} as Record<string, number>,
   reserved: [] as string[][],
+  returned: [] as string[][],
 }));
 
 vi.mock("@/lib/place-cache", () => ({
@@ -24,7 +25,11 @@ vi.mock("@/lib/place-cache", () => ({
 vi.mock("@/lib/api-budget", () => ({
   reserveTrackedApiCall: async (service: string, userId: string) => {
     state.reserved.push([service, userId]);
-    return state.reserved.filter(([name]) => name === service).length <= (state.budget[service] ?? Infinity);
+    const count = (calls: string[][]) => calls.filter(([name]) => name === service).length;
+    return count(state.reserved) - count(state.returned) <= (state.budget[service] ?? Infinity);
+  },
+  returnTrackedApiCall: async (...call: string[]) => {
+    state.returned.push(call);
   },
 }));
 vi.mock("@/lib/api-usage", () => ({ trackApiUsage: async () => undefined }));
@@ -121,6 +126,7 @@ describe.sequential("looking up places for a draft", () => {
     state.claims.clear();
     state.budget = {};
     state.reserved = [];
+    state.returned = [];
     process.env.GOOGLE_PLACES_API_KEY = "test-key";
     warned = [];
     vi.spyOn(console, "warn").mockImplementation((line: string) => {
@@ -136,8 +142,7 @@ describe.sequential("looking up places for a draft", () => {
   it("finds places for every idea, from Google and from the open map", async () => {
     mockServers({ google: oneOf, map: onePark });
     const found = await lookUp([google("arcade"), onMap("picnic"), google("ramen", "ramen restaurant")], "sender-1");
-    expect(found.outOfBudget).toBe(false);
-    expect(found.failed).toEqual([]);
+    expect(found.missed).toEqual({});
     expect(found.places.arcade.map(({ name }) => name)).toEqual(["arcade place"]);
     expect(found.places.ramen.map(({ name }) => name)).toEqual(["ramen restaurant place"]);
     expect(found.places.picnic.map(({ name }) => name)).toEqual(["Elm Park"]);
@@ -203,30 +208,49 @@ describe.sequential("looking up places for a draft", () => {
     const both = Promise.all([lookUp(searches, "sender-1"), lookUp(searches, "sender-1")]);
     await vi.advanceTimersByTimeAsync(15_000);
     const [first, second] = await both;
-    expect(first.failed).toEqual([]);
+    expect(first.missed).toEqual({});
     expect(second).toEqual(first);
     expect(asked).toHaveLength(5);
     expect(state.reserved).toHaveLength(5);
 
     // Nobody is held up after that.
-    expect((await lookUp(searches, "sender-1")).failed).toEqual([]);
+    expect((await lookUp(searches, "sender-1")).missed).toEqual({});
   });
 
   it("stops asking Google once the day's searches are used up, and says so", async () => {
     state.budget = { "places-search": 1 };
     const asked = mockServers({ google: oneOf, map: onePark });
     const found = await lookUp([google("arcade"), google("karaoke"), onMap("picnic")], "sender-1");
-    expect(found.outOfBudget).toBe(true);
-    expect(found.failed).toEqual(["karaoke"]);
+    expect(found.missed).toEqual({ karaoke: "limit" });
     expect(Object.keys(found.places).sort()).toEqual(["arcade", "picnic"]);
     expect(asked.filter(({ server }) => server === GOOGLE)).toHaveLength(1);
+  });
+
+  it("doesn't use up the day on searches Google never answered", async () => {
+    state.budget = { "places-search": 1 };
+    mockServers({ google: down });
+    await lookUp([google("arcade")], "sender-1");
+    mockServers({});
+    await lookUp([google("arcade")], "sender-1");
+    expect(state.returned).toEqual([["places-search", "sender-1"], ["places-search", "sender-1"]]);
+    mockServers({ google: oneOf });
+    expect((await lookUp([google("arcade")], "sender-1")).missed).toEqual({});
+  });
+
+  it("does count one that took too long, because Google may well have done it", async () => {
+    fakeClock();
+    state.budget = { "places-search": 1 };
+    mockServers({ google: after(20, oneOf) });
+    expect((await timed([google("arcade")])).missed).toEqual({ arcade: "failed" });
+    expect((await timed([google("arcade")])).missed).toEqual({ arcade: "limit" });
+    expect(state.returned).toEqual([]);
   });
 
   it("keeps to a daily limit on the open map as well, once it has one", async () => {
     state.budget = { overpass: 1 };
     const asked = mockServers({ google: oneOf, map: onePark });
     const found = await lookUp([onMap("picnic"), onMap("view", "viewpoint"), google("arcade")], "sender-1");
-    expect(found).toMatchObject({ outOfBudget: true, failed: ["view"] });
+    expect(found.missed).toEqual({ view: "limit" });
     expect(Object.keys(found.places).sort()).toEqual(["arcade", "picnic"]);
     expect(asked.filter(({ server }) => server === MAP)).toHaveLength(1);
   });
@@ -234,18 +258,18 @@ describe.sequential("looking up places for a draft", () => {
   it("goes on without Google when it's down or not set up, and never keeps that", async () => {
     mockServers({ google: (words) => (words === "arcade" ? down() : oneOf(words)), map: onePark });
     const found = await lookUp([google("arcade"), google("karaoke"), onMap("picnic")], "sender-1");
-    expect(found).toMatchObject({ outOfBudget: false, failed: ["arcade"] });
+    expect(found.missed).toEqual({ arcade: "failed" });
     expect(Object.keys(found.places).sort()).toEqual(["karaoke", "picnic"]);
 
     // Unreachable, or an answer that isn't one.
     mockServers({});
-    expect((await lookUp([google("arcade")], "sender-1")).failed).toEqual(["arcade"]);
+    expect((await lookUp([google("arcade")], "sender-1")).missed).toEqual({ arcade: "failed" });
     mockServers({ google: () => new Response("<html>") });
-    expect((await lookUp([google("arcade")], "sender-1")).failed).toEqual(["arcade"]);
+    expect((await lookUp([google("arcade")], "sender-1")).missed).toEqual({ arcade: "failed" });
 
     state.reserved = [];
     delete process.env.GOOGLE_PLACES_API_KEY;
-    expect(await lookUp([google("arcade")], "sender-1")).toEqual({ places: {}, outOfBudget: false, failed: ["arcade"] });
+    expect(await lookUp([google("arcade")], "sender-1")).toEqual({ places: {}, missed: { arcade: "failed" } });
     expect(state.reserved).toEqual([]);
 
     process.env.GOOGLE_PLACES_API_KEY = "test-key";
@@ -269,7 +293,7 @@ describe.sequential("looking up places for a draft", () => {
       mirror: never,
     });
     const found = await lookUp([google("arcade"), google("karaoke"), onMap("picnic")], "sender-1");
-    expect(found.failed).toEqual(["arcade", "picnic"]);
+    expect(found.missed).toEqual({ arcade: "failed", picnic: "failed" });
     expect(Object.keys(found.places)).toEqual(["karaoke"]);
     expect(limits).toEqual([8000, 8000, 8000, 8000]);
   });
@@ -281,7 +305,7 @@ describe.sequential("looking up places for a draft", () => {
     const found = await timed(searches);
     expect(found.seconds).toBe(15);
     expect(Object.keys(found.places).sort()).toEqual(["arcade", "picnic", "view"]);
-    expect(found.failed).toEqual(["stars"]);
+    expect(found.missed).toEqual({ stars: "failed" });
   });
 
   it("still uses what it has when the time is up", async () => {
@@ -301,9 +325,9 @@ describe.sequential("looking up places for a draft", () => {
       google: () =>
         Response.json({ places: [place("near", milesNorth(5.8)), place("far", milesNorth(6.2)), place("nowhere", { location: undefined })] }),
     });
-    const { places, failed } = await lookUp([google("arcade")], "sender-1");
+    const { places, missed } = await lookUp([google("arcade")], "sender-1");
     expect(places.arcade.map(({ id }) => id)).toEqual(["near"]);
-    expect(failed).toEqual([]);
+    expect(missed).toEqual({});
   });
 
   it("drops places that are closed for good or for now", async () => {
@@ -359,19 +383,19 @@ describe.sequential("looking up places for a draft", () => {
     mockServers({ google: slowly("google", oneOf), map: slowly("map", onePark) });
 
     const six = ["arcade", "karaoke", "bowling", "museum", "ramen", "sushi"].map((id) => google(id));
-    expect((await lookUp(six, "sender-1")).failed).toEqual([]);
+    expect((await lookUp(six, "sender-1")).missed).toEqual({});
     expect(most.together).toBe(4);
 
     state.cache.clear();
     const mixed = [onMap("picnic"), google("arcade"), onMap("view", "viewpoint"), google("sushi"), onMap("stars", "stargazing"), google("museum")];
-    expect((await lookUp(mixed, "sender-1")).failed).toEqual([]);
+    expect((await lookUp(mixed, "sender-1")).missed).toEqual({});
     expect(most).toEqual({ together: 4, map: 1 });
   });
 
   it("asks the second map server when the first is down, and doesn't go back to the first", async () => {
     const asked = mockServers({ map: down, mirror: onePark });
-    const { places, failed } = await lookUp([onMap("picnic"), onMap("view", "viewpoint")], "sender-1");
-    expect(failed).toEqual([]);
+    const { places, missed } = await lookUp([onMap("picnic"), onMap("view", "viewpoint")], "sender-1");
+    expect(missed).toEqual({});
     expect(places.view).toHaveLength(1);
     expect(asked.map(({ server }) => server)).toEqual([MAP, MIRROR, MIRROR]);
   });
@@ -382,7 +406,7 @@ describe.sequential("looking up places for a draft", () => {
     const slowView: Answer = (words, init) => after(words.includes("beach") ? 9 : 0.5, onePark)(words, init);
     const asked = mockServers({ map: slowView, mirror: slowView });
     const found = await timed([onMap("view", "viewpoint"), onMap("picnic"), onMap("stars", "stargazing")]);
-    expect(found.failed).toEqual(["view"]);
+    expect(found.missed).toEqual({ view: "failed" });
     expect(Object.keys(found.places).sort()).toEqual(["picnic", "stars"]);
     // Too slow isn't down: the others go on at the second server, and the slow one gets another try at the end.
     expect(asked.map(({ server }) => server)).toEqual([MAP, MIRROR, MIRROR, MIRROR]);
@@ -392,7 +416,7 @@ describe.sequential("looking up places for a draft", () => {
     fakeClock();
     mockServers({ map: after(20, onePark), mirror: after(0.5, onePark) });
     const found = await timed([onMap("picnic"), onMap("view", "viewpoint")]);
-    expect(found.failed).toEqual([]);
+    expect(found.missed).toEqual({});
     expect(found.seconds).toBe(9);
   });
 
@@ -400,7 +424,7 @@ describe.sequential("looking up places for a draft", () => {
     const broke = () =>
       Response.json({ elements: [], remark: 'runtime error: Query timed out in "query" at line 1 after 16 seconds.' });
     mockServers({ map: broke, mirror: broke });
-    expect(await lookUp([onMap("picnic")], "sender-1")).toEqual({ places: {}, outOfBudget: false, failed: ["picnic"] });
+    expect(await lookUp([onMap("picnic")], "sender-1")).toEqual({ places: {}, missed: { picnic: "failed" } });
     expect(state.cache.size).toBe(0);
     mockServers({ map: broke, mirror: onePark });
     expect((await lookUp([onMap("picnic")], "sender-1")).places.picnic).toHaveLength(1);
@@ -419,8 +443,8 @@ describe.sequential("looking up places for a draft", () => {
     mockServers({ map: onePark });
     await lookUp([onMap("view", "viewpoint")], "sender-1");
     const asked = mockServers({ map: down, mirror: down });
-    const { places, failed } = await lookUp([onMap("picnic"), onMap("stars", "stargazing"), onMap("view", "viewpoint")], "sender-1");
-    expect(failed).toEqual(["picnic", "stars"]);
+    const { places, missed } = await lookUp([onMap("picnic"), onMap("stars", "stargazing"), onMap("view", "viewpoint")], "sender-1");
+    expect(missed).toEqual({ picnic: "failed", stars: "failed" });
     expect(places.view).toHaveLength(1);
     expect(asked).toHaveLength(2);
   });
@@ -440,6 +464,6 @@ describe.sequential("looking up places for a draft", () => {
   });
 
   it("has nothing to do for a draft without searches", async () => {
-    expect(await lookUp([], "sender-1")).toEqual({ places: {}, outOfBudget: false, failed: [] });
+    expect(await lookUp([], "sender-1")).toEqual({ places: {}, missed: {} });
   });
 });
