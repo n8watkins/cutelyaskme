@@ -1,0 +1,27 @@
+import { describe, expect, it } from "vitest";
+import { AREAS, findAreas, nearestArea } from "./areas";
+
+describe("areas", () => {
+  it("are all somewhere around Los Angeles, once each", () => {
+    expect(new Set(AREAS.map((area) => area.label)).size).toBe(AREAS.length);
+    for (const { label, lat, lng } of AREAS) {
+      expect(lat, label).toBeGreaterThan(33.6);
+      expect(lat, label).toBeLessThan(34.5);
+      expect(lng, label).toBeGreaterThan(-118.95);
+      expect(lng, label).toBeLessThan(-117.6);
+    }
+  });
+
+  it("are found the way people type them", () => {
+    expect(findAreas("silver")[0].label).toBe("Silver Lake");
+    expect(findAreas("la canada")[0].label).toBe("La Cañada Flintridge");
+    expect(findAreas("LAKE").map((area) => area.label)).toEqual(["Lakewood", "Silver Lake", "Toluca Lake"]);
+    expect(findAreas("  ")).toEqual([]);
+    expect(findAreas("nowhere at all")).toEqual([]);
+  });
+
+  it("name a point by the closest one, unless nothing is close", () => {
+    expect(nearestArea({ lat: 34.02, lng: -118.48 })?.label).toBe("Santa Monica");
+    expect(nearestArea({ lat: 40.7, lng: -74 })).toBeNull();
+  });
+});

@@ -1,0 +1,105 @@
+import { haversineMiles, type LatLng } from "../geo";
+import { fallbackLeg } from "../route-legs";
+import type { Area } from "../areas";
+import type { Hop, Place, Reach } from "./types";
+
+// Step two: which place for each stop. Fair for both of them first, then close
+// together, then well liked.
+
+export type Side = { area: Area; reach: Reach };
+
+/** Nearer than this and you'd walk it. */
+const WALK_MILES = 0.6;
+/** Finding the car, parking, looking for the door. */
+const PARKING_MINUTES = 3;
+
+/**
+ * Where to look: on the line between the two of them, nearer to whoever wants
+ * to travel less. Two people who'd both go 30 minutes meet in the middle.
+ */
+export function middleOf(asker: Side, asked: Side): LatLng {
+  const share = asker.reach / (asker.reach + asked.reach);
+  return {
+    lat: asker.area.lat + (asked.area.lat - asker.area.lat) * share,
+    lng: asker.area.lng + (asked.area.lng - asker.area.lng) * share,
+  };
+}
+
+/** How wide to look around the middle, in miles. Never tiny, never the whole county. */
+export function searchMiles(asker: Side, asked: Side): number {
+  const apart = haversineMiles(asker.area, asked.area);
+  return Math.min(12, Math.max(4, apart / 2));
+}
+
+/** A drive, as a round number people would say. An estimate, so call it "about". */
+export function driveMinutes(from: LatLng, to: LatLng): number {
+  return Math.max(3, Math.round(fallbackLeg(from, to, "drive").durationSec / 60) + PARKING_MINUTES);
+}
+
+export function hopBetween(from: LatLng, to: LatLng): Hop {
+  if (haversineMiles(from, to) <= WALK_MILES) {
+    return { minutes: Math.max(1, Math.round(fallbackLeg(from, to, "walk").durationSec / 60)), by: "walk" };
+  }
+  return { minutes: driveMinutes(from, to), by: "drive" };
+}
+
+/** How hard a place is to get to for the two of them. Lower is better. */
+function tripCost(place: LatLng, asker: Side, asked: Side): number {
+  const mine = driveMinutes(asker.area, place) / asker.reach;
+  const theirs = driveMinutes(asked.area, place) / asked.reach;
+  const over = Math.max(0, mine - 1) + Math.max(0, theirs - 1);
+  // The longer trip counts most, then how uneven the two are.
+  return Math.max(mine, theirs) * 30 + Math.abs(mine - theirs) * 20 + over * 120;
+}
+
+function likedScore(place: Place): number {
+  // No rating (a park on the open map) is neither good nor bad.
+  return place.rating > 0 ? (place.rating - 4.2) * 12 : 0;
+}
+
+const CHOICES = 6;
+
+/** The nearest, best liked few places for one stop, best first. */
+export function rankPlaces(places: readonly Place[], asker: Side, asked: Side): Place[] {
+  return [...places]
+    .map((place) => ({ place, cost: tripCost(place, asker, asked) - likedScore(place) }))
+    .sort((a, b) => a.cost - b.cost)
+    .map((entry) => entry.place);
+}
+
+/**
+ * One place for each stop. `null` stands for a stop that has no place of its
+ * own (at home, or anywhere), and stays null.
+ */
+export function choosePlaces(
+  stops: readonly (readonly Place[] | null)[],
+  asker: Side,
+  asked: Side,
+): (Place | null)[] {
+  const ranked = stops.map((places) => (places ? rankPlaces(places, asker, asked).slice(0, CHOICES) : null));
+  let best: (Place | null)[] = ranked.map((places) => places?.[0] ?? null);
+  let bestCost = Infinity;
+
+  const walk = (index: number, chosen: (Place | null)[], cost: number, last: Place | null, first: Place | null) => {
+    if (cost >= bestCost) return;
+    if (index === ranked.length) {
+      best = chosen;
+      bestCost = cost;
+      return;
+    }
+    const places = ranked[index];
+    if (!places) {
+      walk(index + 1, [...chosen, null], cost, last, first);
+      return;
+    }
+    for (const place of places) {
+      // Costs below zero would break the early stop above, so liking adds on top of 20.
+      let step = 20 - likedScore(place);
+      if (!first) step += tripCost(place, asker, asked);
+      if (last) step += hopBetween(last, place).minutes * 1.6;
+      walk(index + 1, [...chosen, place], cost + step, place, first ?? place);
+    }
+  };
+  walk(0, [], 0, null, null);
+  return best;
+}
