@@ -36,13 +36,13 @@ export function demoStory(today: string): { ask: Ask; answer: Answer; half: Aske
   return {
     ask: { to: "Sam", from: "Alex", look: looksFor(today)[0].id, times },
     answer: {
-      picks: ["taco-truck", "mini-golf", "sunset", "bookstore"],
+      picks: ["ramen", "photo-booth", "sunset", "bookstore"],
       times: [times[1], times[2]],
-      area: area("Silver Lake"),
+      area: area("Highland Park"),
       reach: 30,
       needs: ["no-alcohol"],
-      note: "I'm so bad at mini golf. Let's go play mini golf.",
+      note: "Fair warning: I take ramen very seriously.",
     },
-    half: { picks: ["mini-golf", "ice-cream", "arcade"], times: [times[1], times[2]], area: area("Culver City"), reach: 45 },
+    half: { picks: ["ramen", "karaoke", "ice-cream"], times: [times[1], times[2]], area: area("Mar Vista"), reach: 30 },
   };
 }

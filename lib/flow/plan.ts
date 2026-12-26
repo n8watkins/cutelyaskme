@@ -178,7 +178,10 @@ export function finishPlans(
     if (![...full, ...thin].some(same)) (lost ? thin : full).push({ ...plan, id: `plan-${index + 1}` });
   });
 
-  const plans = [...full, ...thin];
+  // With two dates to choose from, a third that's only a piece of one of them isn't another way it could go.
+  const piece = (plan: Plan) =>
+    full.some((other) => plan.stops.every((stop) => other.stops.some(({ id }) => id === stop.id)));
+  const plans = [...full, ...thin.filter((plan) => full.length < 2 || !piece(plan))];
   label(plans);
   const kept = new Set(plans.flatMap((plan) => plan.stops.map((stop) => stop.id)));
   return {

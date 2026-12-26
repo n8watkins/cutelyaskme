@@ -15,6 +15,9 @@ const PLACES: Readonly<Record<string, readonly Row[]>> = {
   ramen: [
     ["Daikokuya", "Little Tokyo", 34.05, -118.2401, 2],
     ["Tsujita LA Artisan Noodle", "Sawtelle", 34.0396, -118.4427, 2],
+    ["Slurpin' Ramen Bar", "Koreatown", 34.0577, -118.3067, 1],
+    ["Kai Ramen", "Sherman Oaks", 34.1527, -118.4611, 2],
+    ["Ramen Josui", "Torrance", 33.8728, -118.317, 1],
   ],
   sushi: [
     ["Sushi Gen", "Little Tokyo", 34.0467, -118.2386, 2],
@@ -79,6 +82,9 @@ const PLACES: Readonly<Record<string, readonly Row[]>> = {
   coffee: [
     ["Cognoscenti Coffee", "Culver City", 34.0311, -118.3778, 1],
     ["Kumquat Coffee", "Highland Park", 34.1215, -118.2078, 1],
+    ["Groundwork Coffee", "Venice", 34.0003, -118.4702, 1],
+    ["Aroma Coffee & Tea", "Studio City", 34.1494, -118.3788, 1],
+    ["Recreational Coffee", "Long Beach", 33.7701, -118.1897, 1],
   ],
   tea: [
     ["Chado Tea Room", "Little Tokyo", 34.0492, -118.2384, 2],
@@ -95,10 +101,12 @@ const PLACES: Readonly<Record<string, readonly Row[]>> = {
   "ice-cream": [
     ["Magpies Softserve", "Silver Lake", 34.1069, -118.2719, 1],
     ["Salt & Straw", "Culver City", 34.0243, -118.3938, 1],
+    ["Mashti Malone's", "Hollywood", 34.0987, -118.3449, 1],
   ],
   donuts: [
     ["Donut Friend", "Highland Park", 34.1212, -118.2044, 1],
     ["Sidecar Doughnuts & Coffee", "Santa Monica", 34.0213, -118.496, 1],
+    ["Randy's Donuts", "Inglewood", 33.9619, -118.3704, 1],
   ],
   bakery: [
     ["Clark Street Bakery", "Echo Park", 34.0665, -118.2608, 1],
@@ -111,10 +119,12 @@ const PLACES: Readonly<Record<string, readonly Row[]>> = {
   dessert: [
     ["House of Pies", "Los Feliz", 34.1051, -118.292, 1],
     ["Fat + Flour", "Culver City", 33.9994, -118.4189, 1],
+    ["Diddy Riese", "Westwood", 34.0631, -118.447, 1],
   ],
   drinks: [
     ["Tiki-Ti", "Los Feliz", 34.0975, -118.2858, 2],
     ["Oldfield's Liquor Room", "Palms", 34.0163, -118.4119, 2],
+    ["Formosa Cafe", "West Hollywood", 34.0905, -118.3461, 2],
   ],
   rooftop: [
     ["Perch", "Downtown", 34.049, -118.2514, 3],
@@ -131,6 +141,7 @@ const PLACES: Readonly<Record<string, readonly Row[]>> = {
   "mini-golf": [
     ["Holey Moley Golf Club", "Santa Monica", 34.0168, -118.4969, 1],
     ["Sherman Oaks Castle Park", "Sherman Oaks", 34.1618, -118.468, 1],
+    ["Arroyo Seco Golf Course", "South Pasadena", 34.118, -118.169, 1],
   ],
   arcade: [
     ["EightyTwo", "Arts District", 34.0454, -118.2374, 1],
@@ -139,6 +150,9 @@ const PLACES: Readonly<Record<string, readonly Row[]>> = {
   bowling: [
     ["Highland Park Bowl", "Highland Park", 34.1096, -118.1937, 2],
     ["Shatto 39 Lanes", "Koreatown", 34.0673, -118.2914, 2],
+    ["Cal Bowl", "Lakewood", 33.8316, -118.1621, 2],
+    ["Pinz", "Studio City", 34.1438, -118.4087, 2],
+    ["Lucky Strike", "Mar Vista", 34.0051, -118.4291, 2],
   ],
   "board-games": [
     ["And Destroy Coffee & Gaming", "Glassell Park", 34.1145, -118.2359, 1],
@@ -155,6 +169,9 @@ const PLACES: Readonly<Record<string, readonly Row[]>> = {
   karaoke: [
     ["Max Karaoke Studio", "Little Tokyo", 34.0457, -118.2381, 1],
     ["Culver Karaoke", "Palms", 34.0216, -118.4026, 1],
+    ["Pharaoh Karaoke", "Koreatown", 34.0614, -118.306, 3],
+    ["Carnival Karaoke", "Lake Balboa", 34.2015, -118.5168, 2],
+    ["Astro Karaoke", "Torrance", 33.8728, -118.317, 2],
   ],
   "escape-room": [
     ["Hatch Escapes", "Arlington Heights", 34.0393, -118.3203, 3],
@@ -163,6 +180,7 @@ const PLACES: Readonly<Record<string, readonly Row[]>> = {
   "roller-skating": [
     ["Moonlight Rollerway", "Glendale", 34.1447, -118.2702, 2],
     ["Venice Beach Skate Dance Plaza", "Venice", 33.9874, -118.475, 0],
+    ["Sunshine Skate Center", "Inglewood", 33.9485, -118.3425, 2],
   ],
   "ice-skating": [
     ["Pasadena Ice Skating Center", "Pasadena", 34.1435, -118.1434, 2],
@@ -202,18 +220,27 @@ const PLACES: Readonly<Record<string, readonly Row[]>> = {
   "photo-booth": [
     ["Photo Booth Museum", "Silver Lake", 34.0917, -118.2793, 1],
     ["Photoism", "Koreatown", 34.0552, -118.3084, 1],
+    ["Tiny's Hi-Dive", "West LA", 34.0297, -118.45, 1],
+    ["Alex's Bar", "Long Beach", 33.7827, -118.1576, 1],
   ],
   movie: [
     ["Vista Theater", "Los Feliz", 34.0984, -118.2869, 1],
     ["The Culver Theater", "Culver City", 34.0231, -118.3941, 1],
+    ["New Beverly Cinema", "Fairfax", 34.0761, -118.3462, 1],
+    ["Laemmle NoHo 7", "North Hollywood", 34.1659, -118.375, 1],
+    ["Art Theatre", "Long Beach", 33.7718, -118.1672, 1],
   ],
   "live-music": [
     ["The Echo", "Echo Park", 34.0777, -118.2601, 2],
     ["McCabe's Guitar Shop", "Santa Monica", 34.026, -118.4576, 2],
+    ["The Troubadour", "West Hollywood", 34.0816, -118.3894, 2],
+    ["The Baked Potato", "Studio City", 34.1366, -118.3632, 2],
   ],
   comedy: [
     ["Dynasty Typewriter", "Westlake", 34.0604, -118.2807, 2],
     ["Westside Comedy Theater", "Santa Monica", 34.0168, -118.4967, 1],
+    ["Comedy & Magic Club", "Hermosa Beach", 33.8608, -118.3998, 2],
+    ["The Comedy Store", "West Hollywood", 34.0951, -118.3737, 2],
   ],
   theater: [
     ["Ahmanson Theatre", "Downtown", 34.0581, -118.2473, 3],
@@ -241,6 +268,8 @@ const PLACES: Readonly<Record<string, readonly Row[]>> = {
   bookstore: [
     ["Skylight Books", "Los Feliz", 34.1042, -118.2916, 1],
     ["Village Well Books & Coffee", "Culver City", 34.0208, -118.3961, 1],
+    ["The Last Bookstore", "Downtown", 34.0477, -118.2498, 1],
+    ["Book Soup", "West Hollywood", 34.0907, -118.3838, 1],
   ],
   museum: [
     ["The Broad", "Downtown", 34.0545, -118.2506, 0],
@@ -283,6 +312,7 @@ const PLACES: Readonly<Record<string, readonly Row[]>> = {
   planetarium: [
     ["Griffith Observatory planetarium", "Griffith Park", 34.1183, -118.3003, 1],
     ["SMC Planetarium", "Santa Monica", 34.0168, -118.4707, 1],
+    ["LA Valley College Planetarium", "Valley Glen", 34.1757, -118.4208, 1],
   ],
   "street-art": [
     ["Venice Art Walls", "Venice", 33.9864, -118.4749, 0],
@@ -324,6 +354,8 @@ const PLACES: Readonly<Record<string, readonly Row[]>> = {
   picnic: [
     ["Vista Hermosa Natural Park", "Echo Park", 34.0617, -118.257, 0],
     ["Palisades Park", "Santa Monica", 34.0231, -118.5095, 0],
+    ["Barnsdall Art Park", "East Hollywood", 34.1004, -118.2946, 0],
+    ["Bluff Park", "Long Beach", 33.7627, -118.162, 0],
   ],
   kites: [
     ["Los Angeles State Historic Park", "Chinatown", 34.0661, -118.2344, 0],
@@ -341,6 +373,10 @@ const PLACES: Readonly<Record<string, readonly Row[]>> = {
   sauna: [
     ["Teddy's Hot House", "Venice", 33.9957, -118.4565, 2],
     ["Voda Spa", "West Hollywood", 34.0905, -118.3576, 3],
+  ],
+  "christmas-market": [
+    ["Olvera Street", "Downtown", 34.0571, -118.2382, 0],
+    ["CRAFTED at the Port of Los Angeles", "San Pedro", 33.7278, -118.2795, 0],
   ],
   "christmas-lights": [
     ["L.A. Zoo Lights", "Griffith Park", 34.1481, -118.2839, 2],
