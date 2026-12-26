@@ -2,6 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { NextRequest, NextResponse } from "next/server";
 import { parseHalf, readBody } from "@/lib/ask-input";
 import { askState, CANNOT_PLAN, findOwnAsk, savePlans } from "@/lib/asks";
+import { tooFarApart } from "@/lib/flow/places";
 import { draftPlans, finishPlans } from "@/lib/flow/plan";
 import { databaseErrorSummary, logError } from "@/lib/log";
 import { lookUp } from "@/lib/place-search";
@@ -38,6 +39,10 @@ export async function POST(
   const { answer } = saved.ask;
   // Forgotten once every day they picked has gone by.
   if (!answer?.area) return NextResponse.json({ message: CANNOT_PLAN.late }, { status: 409 });
+  // Before any look-up is paid for: the middle of two cities is nowhere anyone would go.
+  if (tooFarApart(half.area, answer.area)) {
+    return NextResponse.json({ message: CANNOT_PLAN.apart }, { status: 409 });
+  }
   const draft = draftPlans({
     today,
     minute: minuteInTimeZone(now, timeZone)!,
