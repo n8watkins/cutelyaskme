@@ -4,7 +4,7 @@
 2. Save the picture in `art/inbox` under the name above the prompt.
 3. Run `npm run art:import`, then do the [five checks](STYLE_GUIDE.md#five-checks-before-you-keep-one).
 
-15 of 153 are drawn. This page is written by `npm run art:prompts`, so don't edit it. To change what
+20 of 153 are drawn. This page is written by `npm run art:prompts`, so don't edit it. To change what
 an idea shows, change its words in [pictures.json](pictures.json) and run that again.
 
 ## Four at a time
@@ -12,7 +12,7 @@ an idea shows, change its words in [pictures.json](pictures.json) and run that a
 This is faster, and the four match. These are the ideas without a picture yet.
 
 <details>
-<summary><b>34 sheets of four</b></summary>
+<summary><b>33 sheets of four</b></summary>
 
 ### Sushi, Pizza by the slice, Korean BBQ, Hot pot
 
@@ -70,220 +70,212 @@ Save it as `sheet-drinks-rooftop-brewery-speakeasy.png`
 Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two cocktails, one pink and one yellow, with tiny paper umbrellas. Top right: two tall glasses on a small rooftop table with string lights and a tiny city skyline. Bottom left: two foamy beer mugs with a small green hop flower. Bottom right: a short whisky glass and a martini glass peeking out from behind a secret bookshelf door. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Mocktails, Bowling, Board games, Shoot pool
+### Mocktails, Board games, Shoot pool, Ping pong
 
-Save it as `sheet-mocktails-bowling-board-games-pool.png`
+Save it as `sheet-mocktails-board-games-pool-ping-pong.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two tall colourful drinks, one orange and one lilac, with fruit slices and striped straws. Top right: two bowling pins, one blush pink and one mint green, leaning together, and a small purple bowling ball lying on the floor beside them. Bottom left: a red die and a yellow game pawn standing on a small colourful game board. Bottom right: a white ball and a yellow ball on a small green pool table with two crossed cues. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two tall colourful drinks, one orange and one lilac, with fruit slices and striped straws. Top right: a red die and a yellow game pawn standing on a small colourful game board. Bottom left: a white ball and a yellow ball on a small green pool table with two crossed cues. Bottom right: two ping pong paddles, one pink and one mint, with one small white ball. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Ping pong, Trivia night, Escape room, Go-karts
+### Trivia night, Escape room, Go-karts, Trampoline park
 
-Save it as `sheet-ping-pong-trivia-escape-room-go-karts.png`
+Save it as `sheet-trivia-escape-room-go-karts-trampolines.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two ping pong paddles, one pink and one mint, with one small white ball. Top right: two light bulbs, one glowing yellow and one glowing pink, beside a small gold trophy. Bottom left: an old brass key and a chunky gold padlock. Bottom right: two tiny go-karts, one pink and one mint, side by side at a chequered line. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two light bulbs, one glowing yellow and one glowing pink, beside a small gold trophy. Top right: an old brass key and a chunky gold padlock. Bottom left: two tiny go-karts, one pink and one mint, side by side at a chequered line. Bottom right: two stripy socks, one pink and one yellow, bouncing above a round trampoline. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Trampoline park, Claw machines, Ice skating, Tennis
+### Claw machines, Ice skating, Tennis, Pickleball
 
-Save it as `sheet-trampolines-claw-machines-ice-skating-tennis.png`
+Save it as `sheet-claw-machines-ice-skating-tennis-pickleball.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two stripy socks, one pink and one yellow, bouncing above a round trampoline. Top right: two plush toys, a bear and a bunny, squeezed inside a pink claw machine. Bottom left: two white ice skates, one with pink laces and one with mint laces, on a small patch of ice. Bottom right: two tennis balls leaning on one tennis racket. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two plush toys, a bear and a bunny, squeezed inside a pink claw machine. Top right: two white ice skates, one with pink laces and one with mint laces, on a small patch of ice. Bottom left: two tennis balls leaning on one tennis racket. Bottom right: two pickleball paddles, one purple and one mint, with one yellow ball full of holes. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Pickleball, Shoot hoops, Climbing gym, Archery
+### Shoot hoops, Climbing gym, Archery, Ferris wheel
 
-Save it as `sheet-pickleball-hoops-climbing-archery.png`
+Save it as `sheet-hoops-climbing-archery-ferris-wheel.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two pickleball paddles, one purple and one mint, with one yellow ball full of holes. Top right: a basketball and a small hoop with a white net. Bottom left: two colourful climbing holds, one pink and one yellow, on a small wall with a looped rope. Bottom right: two arrows with pink feathers stuck side by side in the middle of a round target. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: a basketball and a small hoop with a white net. Top right: two colourful climbing holds, one pink and one yellow, on a small wall with a looped rope. Bottom left: two arrows with pink feathers stuck side by side in the middle of a round target. Bottom right: two round gondolas, one pink and one yellow, at the top of a small pastel ferris wheel. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Ferris wheel, Theme park, Paint and sip, Candle making
+### Theme park, Paint and sip, Candle making, Make rings
 
-Save it as `sheet-ferris-wheel-theme-park-paint-and-sip-candle-making.png`
+Save it as `sheet-theme-park-paint-and-sip-candle-making-rings.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two round gondolas, one pink and one yellow, at the top of a small pastel ferris wheel. Top right: two roller coaster cars, one pink and one mint, at the top of a small loop of track. Bottom left: a paintbrush and a glass of pink lemonade beside a small canvas with a painted flower. Bottom right: two lit candles in little glass jars, one pink and one yellow. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two roller coaster cars, one pink and one mint, at the top of a small loop of track. Top right: a paintbrush and a glass of pink lemonade beside a small canvas with a painted flower. Bottom left: two lit candles in little glass jars, one pink and one yellow. Bottom right: two simple gold rings sitting on a small purple velvet cushion. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Make rings, Flower arranging, Terrarium making, Dance class
+### Flower arranging, Terrarium making, Dance class, Cooking class
 
-Save it as `sheet-rings-flowers-terrarium-dance-class.png`
+Save it as `sheet-flowers-terrarium-dance-class-cooking-class.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two simple gold rings sitting on a small purple velvet cushion. Top right: a pink tulip and a yellow daisy together in one small vase. Bottom left: two tiny red mushrooms living in a glass jar with moss and a small fern. Bottom right: a red high heel and a black lace-up shoe dancing with swirl marks around them. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: a pink tulip and a yellow daisy together in one small vase. Top right: two tiny red mushrooms living in a glass jar with moss and a small fern. Bottom left: a red high heel and a black lace-up shoe dancing with swirl marks around them. Bottom right: a whisk and a rolling pin, both wearing tiny white chef hats. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Cooking class, Photo booth, Film camera walk, Gallery stroll
+### Film camera walk, Gallery stroll, Thrift browse, Record store
 
-Save it as `sheet-cooking-class-photo-booth-film-camera-gallery.png`
+Save it as `sheet-film-camera-gallery-thrift-records.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: a whisk and a rolling pin, both wearing tiny white chef hats. Top right: two chunky instant cameras, one raspberry pink and one mint green, each with one round lens, and a strip of three photos of hearts hanging between them. Bottom left: an old silver film camera and a small yellow film canister. Bottom right: two framed colourful abstract paintings hanging side by side on a small piece of wall. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: an old silver film camera and a small yellow film canister. Top right: two framed colourful abstract paintings hanging side by side on a small piece of wall. Bottom left: two loud patterned jackets, one pink and one yellow, on one small clothes rack. Bottom right: two vinyl records peeking out of colourful paper sleeves. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Thrift browse, Record store, Plant shop, Flea market
+### Plant shop, Flea market, Farmers market, Aquarium
 
-Save it as `sheet-thrift-records-plants-flea-market.png`
+Save it as `sheet-plants-flea-market-farmers-market-aquarium.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two loud patterned jackets, one pink and one yellow, on one small clothes rack. Top right: two vinyl records peeking out of colourful paper sleeves. Bottom left: two potted plants, a round cactus and a leafy monstera. Bottom right: an old table lamp and a round teapot on a small market table with a striped cloth. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two potted plants, a round cactus and a leafy monstera. Top right: an old table lamp and a round teapot on a small market table with a striped cloth. Bottom left: a carrot and a tomato peeking out of one canvas tote bag with sunflowers. Bottom right: two round fish, one orange and one blue, nose to nose in a bubble of water with pink coral. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Farmers market, Aquarium, Zoo, Botanical garden
+### Zoo, Botanical garden, Planetarium, Street art walk
 
-Save it as `sheet-farmers-market-aquarium-zoo-garden.png`
+Save it as `sheet-zoo-garden-planetarium-street-art.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: a carrot and a tomato peeking out of one canvas tote bag with sunflowers. Top right: two round fish, one orange and one blue, nose to nose in a bubble of water with pink coral. Bottom left: two pink flamingos with their necks curved toward each other in shallow water. Bottom right: a pink rose and a yellow sunflower inside a tiny glass greenhouse. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two pink flamingos with their necks curved toward each other in shallow water. Top right: a pink rose and a yellow sunflower inside a tiny glass greenhouse. Bottom left: two little planets, one pink with rings and one blue, under a small dome with stars. Bottom right: two spray paint cans, one pink and one mint, in front of a small brick wall with a painted rainbow. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Planetarium, Street art walk, Library date, A new neighborhood
+### Library date, A new neighborhood, Open house tour, Meet shelter dogs
 
-Save it as `sheet-planetarium-street-art-library-new-neighborhood.png`
+Save it as `sheet-library-new-neighborhood-open-houses-shelter-dogs.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two little planets, one pink with rings and one blue, under a small dome with stars. Top right: two spray paint cans, one pink and one mint, in front of a small brick wall with a painted rainbow. Bottom left: an open book and a small green reading lamp. Bottom right: two map pins, one pink and one yellow, standing on a folded map joined by a dotted path. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: an open book and a small green reading lamp. Top right: two map pins, one pink and one yellow, standing on a folded map joined by a dotted path. Bottom left: two tiny houses, one pink and one yellow, side by side with a little front garden. Bottom right: two puppies peeking out of one cardboard box. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Open house tour, Meet shelter dogs, Cat cafe, Stargazing
+### Cat cafe, Stargazing, Scenic drive, Hike
 
-Save it as `sheet-open-houses-shelter-dogs-cat-cafe-stargazing.png`
+Save it as `sheet-cat-cafe-stargazing-scenic-drive-hike.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two tiny houses, one pink and one yellow, side by side with a little front garden. Top right: two puppies peeking out of one cardboard box. Bottom left: two cats, one cream and one grey, curled around one big coffee cup. Bottom right: two smiling stars, one butter yellow and one blush pink, sitting close together on top of a small dark purple hill under a thin crescent moon. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two cats, one cream and one grey, curled around one big coffee cup. Top right: two smiling stars, one butter yellow and one blush pink, sitting side by side in the curve of one big pale cream crescent moon. Bottom left: a little pink convertible car and a tall palm tree on a curve of road. Bottom right: two hiking boots, one pink and one mint, standing on a small rock in front of a little snowy mountain. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Scenic drive, Hike, Beach day, Beach bonfire
+### Beach day, Beach bonfire, Bike ride, Kayaking
 
-Save it as `sheet-scenic-drive-hike-beach-bonfire.png`
+Save it as `sheet-beach-bonfire-bike-ride-kayaking.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: a little pink convertible car and a tall palm tree on a curve of road. Top right: two hiking boots, one pink and one mint, standing on a small rock in front of a little snowy mountain. Bottom left: two flip flops, one pink and one yellow, on the sand under one striped umbrella. Bottom right: two marshmallows on sticks toasting beside a small campfire. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two flip flops, one pink and one yellow, on the sand under one striped umbrella. Top right: two marshmallows on sticks toasting beside a small campfire. Bottom left: two bicycles, one pink and one mint, with flower baskets. Bottom right: two little kayaks, one yellow and one pink, on a small blue wave. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Bike ride, Kayaking, Swan boats, Horseback riding
+### Swan boats, Horseback riding, Surf lesson, Pool day
 
-Save it as `sheet-bike-ride-kayaking-swan-boats-horses.png`
+Save it as `sheet-swan-boats-horses-surf-pool-day.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two bicycles, one pink and one mint, with flower baskets. Top right: two little kayaks, one yellow and one pink, on a small blue wave. Bottom left: two white swans on a small blue pond, one wearing a tiny sailor hat. Bottom right: two ponies, one cream and one brown, standing cheek to cheek. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two white swans on a small blue pond, one wearing a tiny sailor hat. Top right: two ponies, one cream and one brown, standing cheek to cheek. Bottom left: two surfboards, one pink and one mint, standing in the sand beside a small wave. Bottom right: two pool floats, a pink flamingo and a frosted donut, on blue water. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Surf lesson, Pool day, Waterfall, Sunrise
+### Waterfall, Sunrise, Walk a dog, Fly a kite
 
-Save it as `sheet-surf-pool-day-waterfall-sunrise.png`
+Save it as `sheet-waterfall-sunrise-walk-a-dog-kites.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two surfboards, one pink and one mint, standing in the sand beside a small wave. Top right: two pool floats, a pink flamingo and a frosted donut, on blue water. Bottom left: two green frogs sitting on a rock under a small waterfall. Bottom right: a pink sun rising out of a blue sea next to a round red thermos. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two green frogs sitting on a rock under a small waterfall. Top right: a pink sun rising out of a blue sea next to a round red thermos. Bottom left: two dogs, one small and brown and one tall and spotted, sharing one leash. Bottom right: two kites, one pink and one yellow, with their ribbon tails tangled together. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Walk a dog, Fly a kite, Tide pools, Cloud watching
+### Tide pools, Cloud watching, Whale watching, Hot air balloon
 
-Save it as `sheet-walk-a-dog-kites-tide-pools-cloud-watching.png`
+Save it as `sheet-tide-pools-cloud-watching-whales-balloon.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two dogs, one small and brown and one tall and spotted, sharing one leash. Top right: two kites, one pink and one yellow, with their ribbon tails tangled together. Bottom left: an orange starfish and a small red crab in a round rock pool. Bottom right: two fluffy white clouds, one round and one shaped like a duck, above a strip of green grass. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: an orange starfish and a small red crab in a round rock pool. Top right: two fluffy white clouds, one round and one shaped like a duck, above a strip of green grass. Bottom left: two blue whales, one big and one small, spouting water. Bottom right: two hot air balloons, one with pink stripes and one with yellow stripes, floating above a cloud. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Whale watching, Hot air balloon, Berry picking, Movie
+### Berry picking, Live music, Comedy show, See a play
 
-Save it as `sheet-whales-balloon-berry-picking-movie.png`
+Save it as `sheet-berry-picking-live-music-comedy-theater.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two blue whales, one big and one small, spouting water. Top right: two hot air balloons, one with pink stripes and one with yellow stripes, floating above a cloud. Bottom left: two big strawberries in front of a small woven basket. Bottom right: a red and cream striped popcorn box full to the top with plain popcorn, standing next to a purple soda cup with a straw. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two big strawberries in front of a small woven basket. Top right: a small raspberry pink electric guitar and a small round mint green drum with two drumsticks, side by side on a little purple stage. Bottom left: a silver microphone and a wooden stool in front of a small red brick wall. Bottom right: two smiling theatre masks, one gold and one pink, in front of a red curtain. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Live music, Comedy show, See a play, Jazz night
+### Jazz night, Outdoor movie, Drive-in movie, Ball game
 
-Save it as `sheet-live-music-comedy-theater-jazz.png`
+Save it as `sheet-jazz-outdoor-movie-drive-in-ball-game.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: a small raspberry pink electric guitar and a small round mint green drum with two drumsticks, side by side on a little purple stage. Top right: a silver microphone and a wooden stool in front of a small red brick wall. Bottom left: two smiling theatre masks, one gold and one pink, in front of a red curtain. Bottom right: a golden saxophone and a brown double bass. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: a golden saxophone and a brown double bass. Top right: two bean bags, one pink and one mint, in front of a small glowing outdoor movie screen. Bottom left: two small vintage cars, one pink and one mint, parked in front of a big glowing screen. Bottom right: a white baseball and a hot dog with a small pink pennant flag. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Outdoor movie, Drive-in movie, Ball game, Magic show
+### Magic show, Drag show, Go dancing, Cook together
 
-Save it as `sheet-outdoor-movie-drive-in-ball-game-magic-show.png`
+Save it as `sheet-magic-show-drag-show-go-dancing-cook.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two bean bags, one pink and one mint, in front of a small glowing outdoor movie screen. Top right: two small vintage cars, one pink and one mint, parked in front of a big glowing screen. Bottom left: a white baseball and a hot dog with a small pink pennant flag. Bottom right: a white rabbit and a black top hat with a magic wand and stars. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: a white rabbit and a black top hat with a magic wand and stars. Top right: a sparkling red high heel and a big golden curly wig on a stand. Bottom left: two disco balls, one pink and one silver, with little beams of light. Bottom right: a red cooking pot with steam and a wooden spoon. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Drag show, Go dancing, Cook together, Bake something
+### Bake something, Movie night in, Video games in, A big puzzle
 
-Save it as `sheet-drag-show-go-dancing-cook-bake.png`
+Save it as `sheet-bake-movie-in-game-night-puzzle.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: a sparkling red high heel and a big golden curly wig on a stand. Top right: two disco balls, one pink and one silver, with little beams of light. Bottom left: a red cooking pot with steam and a wooden spoon. Bottom right: two round chocolate chip cookies on a baking tray beside a mixing bowl. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two round chocolate chip cookies on a baking tray beside a mixing bowl. Top right: two bunny slippers in front of a small couch with a bowl of popcorn. Bottom left: two game controllers, one pink and one mint, with their cords tangled together. Bottom right: two puzzle pieces, one pink and one yellow, fitting together. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Movie night in, Video games in, A big puzzle, Paint each other
+### Paint each other, Read together, Swap playlists, Spa night in
 
-Save it as `sheet-movie-in-game-night-puzzle-portraits.png`
+Save it as `sheet-portraits-read-together-playlist-swap-spa-night.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two bunny slippers in front of a small couch with a bowl of popcorn. Top right: two game controllers, one pink and one mint, with their cords tangled together. Bottom left: two puzzle pieces, one pink and one yellow, fitting together. Bottom right: two small canvases on wooden easels turned toward each other. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two small canvases on wooden easels turned toward each other. Top right: a cozy pink armchair and a tall floor lamp with an open book on the seat. Bottom left: two cassette tapes, one pink and one yellow, joined by a loop of brown tape. Bottom right: a rolled white towel and a small lit candle with two cucumber slices. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Read together, Swap playlists, Spa night in, Write each other letters
+### Write each other letters, Living room picnic, 36 questions, Yoga class
 
-Save it as `sheet-read-together-playlist-swap-spa-night-letters.png`
+Save it as `sheet-letters-indoor-picnic-questions-yoga.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: a cozy pink armchair and a tall floor lamp with an open book on the seat. Top right: two cassette tapes, one pink and one yellow, joined by a loop of brown tape. Bottom left: a rolled white towel and a small lit candle with two cucumber slices. Bottom right: two envelopes, one pink and one cream, with red wax seals and a fountain pen. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two envelopes, one pink and one cream, with red wax seals and a fountain pen. Top right: an open pizza box and a pitcher of lemonade on a gingham rug with fairy lights. Bottom left: two round speech bubbles, one pink and one yellow, sitting on a deck of cards. Bottom right: two rolled yoga mats, one lilac and one mint. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Living room picnic, 36 questions, Yoga class, Spa day
+### Spa day, Sauna and cold plunge, Morning run, Volunteer together
 
-Save it as `sheet-indoor-picnic-questions-yoga-spa.png`
+Save it as `sheet-spa-sauna-run-volunteer.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: an open pizza box and a pitcher of lemonade on a gingham rug with fairy lights. Top right: two round speech bubbles, one pink and one yellow, sitting on a deck of cards. Bottom left: two rolled yoga mats, one lilac and one mint. Bottom right: two smooth round spa stones with a pink lotus flower and a small towel. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two smooth round spa stones with a pink lotus flower and a small towel. Top right: a wooden sauna bucket with steam and a blue block of ice. Bottom left: two running shoes, one pink and one mint, with little speed lines. Bottom right: a can of soup and a loaf of bread standing in one cardboard box. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Sauna and cold plunge, Morning run, Volunteer together, Christmas lights
+### Christmas lights, Christmas market, Gingerbread house, Pick a tree
 
-Save it as `sheet-sauna-run-volunteer-christmas-lights.png`
+Save it as `sheet-christmas-lights-christmas-market-gingerbread-pick-a-tree.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: a wooden sauna bucket with steam and a blue block of ice. Top right: two running shoes, one pink and one mint, with little speed lines. Bottom left: a can of soup and a loaf of bread standing in one cardboard box. Bottom right: two little houses covered in colourful string lights with snow on their roofs. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two little houses covered in colourful string lights with snow on their roofs. Top right: two mugs of hot cider in front of a small wooden market stall with warm lights. Bottom left: two gingerbread cookies in front of a small gingerbread house with white icing. Bottom right: a small red car and a little green pine tree with a gold star on top, parked side by side on a bit of snow. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Christmas market, Gingerbread house, Pick a tree, Snow day
+### Snow day, New Year's countdown, Haunted house, Pumpkin patch
 
-Save it as `sheet-christmas-market-gingerbread-pick-a-tree-snow-day.png`
+Save it as `sheet-snow-day-countdown-haunted-house-pumpkin-patch.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two mugs of hot cider in front of a small wooden market stall with warm lights. Top right: two gingerbread cookies in front of a small gingerbread house with white icing. Bottom left: a small red car with a green pine tree tied on its roof. Bottom right: two snowmen, one tall and one short, sharing one long striped scarf. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two snowmen, one tall and one short, sharing one long striped scarf. Top right: a round gold clock and a party popper bursting with confetti. Bottom left: two little white ghosts in front of a crooked purple house. Bottom right: two orange pumpkins, one tall and one round, joined by a curly green vine. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### New Year's countdown, Haunted house, Pumpkin patch, Carve pumpkins
+### Carve pumpkins, Friendsgiving, Bake a pie, Fall leaves walk
 
-Save it as `sheet-countdown-haunted-house-pumpkin-patch-carve-pumpkins.png`
+Save it as `sheet-carve-pumpkins-friendsgiving-pie-fall-leaves.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: a round gold clock and a party popper bursting with confetti. Top right: two little white ghosts in front of a crooked purple house. Bottom left: two orange pumpkins, one tall and one round, joined by a curly green vine. Bottom right: two carved pumpkins glowing from the inside on a sheet of newspaper. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two carved pumpkins glowing from the inside on a sheet of newspaper. Top right: a gravy boat and a golden bread roll on a small table with autumn leaves. Bottom left: a round lattice pie and a wooden rolling pin. Bottom right: two maple leaves, one red and one gold. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Friendsgiving, Bake a pie, Fall leaves walk, Apple picking
+### Apple picking, Fireworks, Cherry blossoms, Make valentines
 
-Save it as `sheet-friendsgiving-pie-fall-leaves-apple-picking.png`
-
-```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: a gravy boat and a golden bread roll on a small table with autumn leaves. Top right: a round lattice pie and a wooden rolling pin. Bottom left: two maple leaves, one red and one gold. Bottom right: two apples, one red and one green, sitting in a woven basket. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
-```
-
-### Fireworks, Cherry blossoms, Make valentines, Surprise ending
-
-Save it as `sheet-fireworks-cherry-blossoms-love-notes-surprise.png`
+Save it as `sheet-apple-picking-fireworks-cherry-blossoms-love-notes.png`
 
 ```text
-Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two firework rockets, one pink and one yellow, with bright bursts behind them. Top right: two small round birds sitting on a branch of pink cherry blossom. Bottom left: a pair of safety scissors and a glue stick cutting out paper hearts. Bottom right: two wrapped gift boxes, one pink and one yellow, with their lids lifting and stars popping out. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain flat sky blue background. Top left: two apples, one red and one green, sitting in a woven basket. Top right: two firework rockets, one pink and one yellow, with bright bursts behind them. Bottom left: two small round birds sitting on a branch of pink cherry blossom. Bottom right: a pair of safety scissors and a glue stick cutting out paper hearts. In every sticker, each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. In every sticker, everything sits inside one single sticker shape with one thick even white border around all of it. The four are about the same size and never touch: wide empty blue gaps separate them from each other and from the edges, and the blue background is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
 </details>
@@ -293,9 +285,9 @@ Four separate cute die-cut stickers in a neat 2 by 2 grid on one square, plain f
 A ✓ means it has a picture.
 
 <details>
-<summary><b>On the card: 0 of 2 drawn</b></summary>
+<summary><b>On the card: 2 of 2 drawn</b></summary>
 
-### The ask
+### ✓ The ask
 
 Save it as `ask.png`
 
@@ -303,7 +295,7 @@ Save it as `ask.png`
 A cute die-cut sticker on a plain flat sky blue background. It shows two little love letters standing side by side, a raspberry pink envelope and a cream envelope, seen from the front with a pointed flap at the top and a large smiling face on the plain front under the flap. Each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. Everything sits inside one single sticker shape with one thick even white border around all of it, and the blue background around the sticker is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### After a yes
+### ✓ After a yes
 
 Save it as `yes.png`
 
@@ -604,7 +596,7 @@ A cute die-cut sticker on a plain flat sky blue background. It shows two tall co
 </details>
 
 <details>
-<summary><b>Play: 4 of 22 drawn</b></summary>
+<summary><b>Play: 5 of 22 drawn</b></summary>
 
 ### ✓ Mini golf
 
@@ -622,7 +614,7 @@ Save it as `arcade.png`
 A cute die-cut sticker on a plain flat sky blue background. It shows two chunky arcade machines, one purple and one pink, standing side by side with glowing blank screens. Each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. Everything sits inside one single sticker shape with one thick even white border around all of it, and the blue background around the sticker is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Bowling
+### ✓ Bowling
 
 Save it as `bowling.png`
 
@@ -659,7 +651,7 @@ A cute die-cut sticker on a plain flat sky blue background. It shows two ping po
 Save it as `karaoke.png`
 
 ```text
-A cute die-cut sticker on a plain flat sky blue background. It shows two microphones, one pink and one gold, singing with music notes around them. Each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. Everything sits inside one single sticker shape with one thick even white border around all of it, and the blue background around the sticker is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+A cute die-cut sticker on a plain flat sky blue background. It shows two big round-headed microphones standing close together, one pink and one gold, each with its face on the round head, and two small music notes. Each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. Everything sits inside one single sticker shape with one thick even white border around all of it, and the blue background around the sticker is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
 ### Trivia night
@@ -785,7 +777,7 @@ A cute die-cut sticker on a plain flat sky blue background. It shows two wrapped
 </details>
 
 <details>
-<summary><b>Make: 1 of 10 drawn</b></summary>
+<summary><b>Make: 2 of 10 drawn</b></summary>
 
 ### ✓ Pottery class
 
@@ -851,7 +843,7 @@ Save it as `cooking-class.png`
 A cute die-cut sticker on a plain flat sky blue background. It shows a whisk and a rolling pin, both wearing tiny white chef hats. Each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. Everything sits inside one single sticker shape with one thick even white border around all of it, and the blue background around the sticker is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
-### Photo booth
+### ✓ Photo booth
 
 Save it as `photo-booth.png`
 
@@ -1042,7 +1034,7 @@ A cute die-cut sticker on a plain flat sky blue background. It shows two small r
 Save it as `sunset.png`
 
 ```text
-A cute die-cut sticker on a plain flat sky blue background. It shows a round orange sun and a small fluffy pink cloud touching the top of a green hill. Each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. Everything sits inside one single sticker shape with one thick even white border around all of it, and the blue background around the sticker is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+A cute die-cut sticker on a plain flat sky blue background. It shows a big round orange sun and a fluffy pink cloud resting side by side on top of a small green hill. Each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. Everything sits inside one single sticker shape with one thick even white border around all of it, and the blue background around the sticker is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
 ### Stargazing
@@ -1050,7 +1042,7 @@ A cute die-cut sticker on a plain flat sky blue background. It shows a round ora
 Save it as `stargazing.png`
 
 ```text
-A cute die-cut sticker on a plain flat sky blue background. It shows two smiling stars, one butter yellow and one blush pink, sitting close together on top of a small dark purple hill under a thin crescent moon. Each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. Everything sits inside one single sticker shape with one thick even white border around all of it, and the blue background around the sticker is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+A cute die-cut sticker on a plain flat sky blue background. It shows two smiling stars, one butter yellow and one blush pink, sitting side by side in the curve of one big pale cream crescent moon. Each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. Everything sits inside one single sticker shape with one thick even white border around all of it, and the blue background around the sticker is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
 ### Scenic drive
@@ -1218,7 +1210,7 @@ A cute die-cut sticker on a plain flat sky blue background. It shows two little 
 Save it as `pick-a-tree.png`
 
 ```text
-A cute die-cut sticker on a plain flat sky blue background. It shows a small red car with a green pine tree tied on its roof. Each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. Everything sits inside one single sticker shape with one thick even white border around all of it, and the blue background around the sticker is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
+A cute die-cut sticker on a plain flat sky blue background. It shows a small red car and a little green pine tree with a gold star on top, parked side by side on a bit of snow. Each of the two has exactly one tiny simple face with two dot eyes, a small smile and pink cheeks. They lean toward each other like a couple on a date, with one small red heart between them. Flat vector illustration with bold dark plum outlines of even thickness, solid fills with one simple shadow tone and chunky rounded shapes. Everything sits inside one single sticker shape with one thick even white border around all of it, and the blue background around the sticker is completely empty. Colours are raspberry pink, blush, butter yellow, mint green, sky blue, grape purple and cream. Simple, charming, readable at a small size. Centred, front view. No people, no arms or legs, no words and no logos.
 ```
 
 ### Snow day
@@ -1256,9 +1248,9 @@ A cute die-cut sticker on a plain flat sky blue background. It shows two apples,
 </details>
 
 <details>
-<summary><b>Shows: 0 of 14 drawn</b></summary>
+<summary><b>Shows: 1 of 14 drawn</b></summary>
 
-### Movie
+### ✓ Movie
 
 Save it as `movie.png`
 
@@ -1566,13 +1558,37 @@ A cute die-cut sticker on a plain flat sky blue background. It shows a can of so
 
 </details>
 
-## Dressed up for a season
+## Dressed up for a look
 
 Attach the finished sticker from `public/art/activities` instead of the reference, and paste the words for the
-season. Save it under the same name as the everyday one, in a folder named after the season.
+look. Save it under the same name as the everyday one, in a folder named after the look.
 
 <details>
-<summary><b>Christmas, New Year's, Valentine's, Halloween, Thanksgiving</b></summary>
+<summary><b>Matcha, Arcade, Beach, Christmas, New Year's, Valentine's, Halloween, Thanksgiving</b></summary>
+
+### Matcha
+
+Save it as `matcha/coffee.png`
+
+```text
+Draw this sticker again with the same two in the same pose and the same style, now dressed up. Both have a small fresh green sprout with two round leaves growing from the top of their head. Nothing covers a face, the small extras have no face of their own, and all of it stays inside the same white border. Put it on a plain flat sky blue background that is completely empty around the sticker.
+```
+
+### Arcade
+
+Save it as `arcade/coffee.png`
+
+```text
+Draw this sticker again with the same two in the same pose and the same style, now dressed up. Both wear chunky purple gaming headphones over the top of their head. Nothing covers a face, the small extras have no face of their own, and all of it stays inside the same white border. Put it on a plain flat sky blue background that is completely empty around the sticker.
+```
+
+### Beach
+
+Save it as `beach/coffee.png`
+
+```text
+Draw this sticker again with the same two in the same pose and the same style, now dressed up. One has round sunglasses pushed up on top of its head, well above its eyes, and the other wears a wide straw sun hat with a mint green ribbon. Nothing covers a face, the small extras have no face of their own, and all of it stays inside the same white border. Put it on a plain flat sky blue background that is completely empty around the sticker.
+```
 
 ### Christmas
 

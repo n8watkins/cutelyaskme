@@ -1,20 +1,47 @@
 {
   "activities": [
     "arcade",
+    "ask",
     "blanket-fort",
     "boba",
     "bookstore",
+    "bowling",
     "coffee",
     "ice-cream",
     "karaoke",
     "mini-golf",
+    "movie",
     "museum",
+    "photo-booth",
     "picnic",
     "pottery",
     "ramen",
     "roller-skating",
     "sunset",
-    "taco-truck"
+    "taco-truck",
+    "yes"
   ],
-  "looks": {}
+  "looks": {
+    "matcha": [
+      "ask"
+    ],
+    "arcade": [
+      "ask"
+    ],
+    "beach": [
+      "ask"
+    ],
+    "christmas": [
+      "ask"
+    ],
+    "newyear": [
+      "ask"
+    ],
+    "valentines": [
+      "ask"
+    ],
+    "halloween": [
+      "ask"
+    ]
+  }
 }

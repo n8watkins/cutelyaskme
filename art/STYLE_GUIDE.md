@@ -34,26 +34,28 @@ A picture with a transparent background works too. To replace a sticker, import 
 5. **Clear when tiny.** Shrink it to the size of a fingernail. If you can't tell what it is, ask for fewer things.
    Telescopes, hikers and busy scenes didn't work. Two simple things did.
 
-## Seasons
+## Seasons and looks
 
-For a season, the same couple gets dressed up. What they wear is in [seasons.json](seasons.json).
+For every look but Bubblegum, the same couple gets dressed up. What they wear is in [outfits.json](outfits.json).
 
 1. In ChatGPT, attach the finished sticker, like `public/art/activities/coffee.webp`.
-2. Paste the words for the season from the end of [PROMPTS.md](PROMPTS.md).
-3. Save it under the same name in the season's folder, like `art/inbox/christmas/coffee.png`, and import it.
+2. Paste the words for the look from the end of [PROMPTS.md](PROMPTS.md).
+3. Save it under the same name in the look's folder, like `art/inbox/christmas/coffee.png`, and import it.
 
-The folders are `christmas`, `newyear`, `valentines`, `halloween` and `thanksgiving`. An idea without a picture for the
-season keeps its everyday one, so you can add them one by one.
+The folders are `matcha`, `arcade`, `beach`, `christmas`, `newyear`, `valentines`, `halloween` and `thanksgiving`. An
+idea without a picture for the look keeps its everyday one, so you can add them one by one. The two envelopes on the
+card, `ask`, matter most: everyone sees those first.
 
 ## A whole new look
 
-Say you want straw hats and seashells for Beach. (Not sunglasses: they would hide the eyes.)
+Say you want a Cowboy look.
 
-1. If the look isn't in the app yet, add it to `lib/looks.ts`. The note at the top says where its colors go.
-2. Copy a line in [seasons.json](seasons.json) and change it: first the look's id, then what the two wear. Every line
-   but the last ends with a comma.
-   `"beach": "Both wear a tiny straw hat with a pink ribbon. A few small seashells lie on the sand beside them.",`
-3. Run `npm run art:prompts`. The look is now at the end of [PROMPTS.md](PROMPTS.md), and its folder is `art/inbox/beach`.
+1. Add it to `lib/looks.ts`. The note at the top says where its colors go.
+2. Copy a line in [outfits.json](outfits.json) and change it: first the look's id, then what the two wear. Every line
+   but the last ends with a comma. Keep hats and glasses off the eyes.
+   `"cowboy": "Both wear a tiny brown cowboy hat with a pink band. A small cactus stands on the sand beside them.",`
+3. Run `npm run art:prompts`. The look is now at the end of [PROMPTS.md](PROMPTS.md), and its folder is
+   `art/inbox/cowboy`.
 
 To change how everything is drawn, not only what they wear, change the style sentences in `lib/art-prompts.ts`. Then
 make six stickers you love and put them in a new `reference.png` before you make the rest.

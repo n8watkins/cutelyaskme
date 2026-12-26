@@ -2,17 +2,17 @@
 // sticker it is, for `npm run art:prompts` and `npm run art:import`.
 //
 // What to draw for an idea is in art/pictures.json, and what the two of them wear
-// for a season is in art/seasons.json. The style is in the sentences here. They
+// for a look is in art/outfits.json. The style is in the sentences here. They
 // were tried on 40 pictures, so change them with care.
 
 import card from "../art/card.json";
 import ideas from "../art/pictures.json";
-import seasons from "../art/seasons.json";
+import outfits from "../art/outfits.json";
 import { ACTIVITIES, GROUPS } from "./activities";
 import { LOOKS } from "./looks";
 
 const WORDS: Record<string, string> = { ...card, ...ideas };
-const OUTFITS: Record<string, string> = seasons;
+const OUTFITS: Record<string, string> = outfits;
 
 /** Every picture the app can show, in the app's own groups. */
 export const SHELVES = [
@@ -121,7 +121,7 @@ export function promptsPage(drawn: readonly string[]): string {
     );
     return fold(`${name}: ${done.length} of ${pictures.length} drawn`, blocks);
   });
-  const outfits = DRESSED.map((look) => block(look.name, fileFor(["coffee"], look.id), dressUp(look.id)));
+  const dressedUp = DRESSED.map((look) => block(look.name, fileFor(["coffee"], look.id), dressUp(look.id)));
 
   return `# Prompts for the stickers
 
@@ -142,10 +142,10 @@ ${fold(`${sheets.length} sheets of four`, ofFour)}
 A ✓ means it has a picture.
 
 ${shelves.join("\n")}
-## Dressed up for a season
+## Dressed up for a look
 
 Attach the finished sticker from \`public/art/activities\` instead of the reference, and paste the words for the
-season. Save it under the same name as the everyday one, in a folder named after the season.
+look. Save it under the same name as the everyday one, in a folder named after the look.
 
-${fold(DRESSED.map((look) => look.name).join(", "), outfits)}`;
+${fold(DRESSED.map((look) => look.name).join(", "), dressedUp)}`;
 }
