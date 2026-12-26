@@ -1,8 +1,9 @@
 import { getActivity, type Activity } from "../activities";
 import { nearestArea } from "../areas";
 import type { LatLng } from "../geo";
+import type { Venue } from "../venues";
 import { bestStart, makeIdeas, wantedBy, type Idea } from "./ideas";
-import { choosePlaces, driveMinutes, hopBetween, middleOf, rankPlaces, searchMiles, type Side } from "./places";
+import { choosePlaces, hopBetween, middleOf, rankPlaces, searchMiles, tripTo, type Side } from "./places";
 import { skyOver, type Sky } from "./sky";
 import { dayName, getPart, sharedTimes, splitTime, timeKey } from "./times";
 import type { Answer, AskerHalf, Hop, LeftOut, Need, Place, Plan, PlanStop, Reason, TimeKey } from "./types";
@@ -18,11 +19,15 @@ export type PlanInput = {
   /** The first day a plan may use, "YYYY-MM-DD". */
   today: string;
   timeZone: string;
-  /** The times the asker offered. */
-  offered: readonly TimeKey[];
   asker: AskerHalf;
   asked: Answer;
 };
+
+/**
+ * What it takes to work a plan's times out again after a change. This goes to
+ * the asker's browser, so it has no area for the other person.
+ */
+export type PlanSetting = Pick<PlanInput, "timeZone" | "asker"> & { asked: Omit<Answer, "area"> };
 
 export type Search = {
   id: string;
@@ -41,11 +46,11 @@ function sideOf(half: { area: Side["area"]; reach: Side["reach"] }): Side {
   return { area: half.area, reach: half.reach };
 }
 
-function skies(input: PlanInput): (date: string) => Sky | null {
-  const middle = middleOf(sideOf(input.asker), sideOf(input.asked));
+/** The sun sets at the same minute all over town, so the asker's area will do. */
+function skies({ asker, timeZone }: PlanSetting): (date: string) => Sky | null {
   const known = new Map<string, Sky | null>();
   return (date) => {
-    if (!known.has(date)) known.set(date, skyOver(date, middle, input.timeZone));
+    if (!known.has(date)) known.set(date, skyOver(date, asker.area, timeZone));
     return known.get(date)!;
   };
 }
@@ -53,7 +58,7 @@ function skies(input: PlanInput): (date: string) => Sky | null {
 export function draftPlans(input: PlanInput): Draft {
   const asker = sideOf(input.asker);
   const asked = sideOf(input.asked);
-  const times = sharedTimes(input.offered, input.asked.times).filter(
+  const times = sharedTimes(input.asker.times, input.asked.times).filter(
     (time) => splitTime(time).date >= input.today,
   );
   const { ideas, leftOut } = makeIdeas({
@@ -82,7 +87,7 @@ export function draftPlans(input: PlanInput): Draft {
 /** Puts places into the ideas and works out the real times. */
 export function finishPlans(
   draft: Draft,
-  places: Readonly<Record<string, readonly Place[] | undefined>>,
+  places: Readonly<Record<string, readonly Venue[] | undefined>>,
 ): { plans: Plan[]; leftOut: LeftOut[] } {
   const { input } = draft;
   const asker = sideOf(input.asker);
@@ -101,7 +106,10 @@ export function finishPlans(
     });
     if (!stops.some((stop) => stop.from !== "us")) return;
 
-    const choices = stops.map(({ activity }) => places[activity.id] ?? null);
+    const choices = stops.map(
+      ({ activity }) =>
+        places[activity.id]?.map((place): Place => ({ ...place, away: tripTo(place, asker, asked) })) ?? null,
+    );
     const chosen = choosePlaces(choices, asker, asked);
     const plan = lay(
       idea.time,
@@ -141,7 +149,7 @@ type Placed = Pick<PlanStop, "id" | "from" | "place" | "others">;
 function lay(
   time: TimeKey,
   stops: readonly Placed[],
-  input: PlanInput,
+  input: PlanSetting,
   sky: (date: string) => Sky | null,
   fallback: number,
   startAt?: number,
@@ -154,7 +162,7 @@ function lay(
     return hop;
   });
   const wanted = stops.map((stop) => ({ activity: getActivity(stop.id)!, from: stop.from }));
-  const both = sharedTimes(input.offered, input.asked.times);
+  const both = sharedTimes(input.asker.times, input.asked.times);
   const next = { morning: "afternoon", afternoon: "evening", evening: "night", night: null } as const;
   const after = next[part];
   const today = sky(date);
@@ -173,9 +181,7 @@ function lay(
   });
 
   const first = laid.find((stop) => stop.place)?.place ?? null;
-  const trip = first
-    ? { asker: driveMinutes(input.asker.area, first), asked: driveMinutes(input.asked.area, first) }
-    : null;
+  const trip = first?.away ?? null;
   return {
     label: "",
     time,
@@ -197,7 +203,7 @@ function townIn(address: string): string | null {
 function reasons(
   stops: readonly PlanStop[],
   trip: Plan["trip"],
-  input: PlanInput,
+  input: PlanSetting,
   sky: Sky | null,
 ): Reason[] {
   const why: Reason[] = [];
@@ -263,7 +269,7 @@ function label(plans: Plan[]): void {
 }
 
 /** The same plan, starting earlier or later. */
-export function startPlanAt(plan: Plan, start: number, input: PlanInput): Plan {
+export function startPlanAt(plan: Plan, start: number, input: PlanSetting): Plan {
   const moved = lay(plan.time, plan.stops, input, skies(input), plan.start, start);
   return { ...moved, id: plan.id, label: plan.label };
 }
@@ -275,7 +281,7 @@ export function canStartAt(plan: Plan, start: number): boolean {
 }
 
 /** The same plan with another place for one stop. The old one stays on offer. */
-export function swapPlace(plan: Plan, index: number, placeId: string, input: PlanInput): Plan {
+export function swapPlace(plan: Plan, index: number, placeId: string, input: PlanSetting): Plan {
   const stop = plan.stops[index];
   const next = stop?.others.find((place) => place.id === placeId);
   if (!stop || !next || !stop.place) return plan;
@@ -286,9 +292,48 @@ export function swapPlace(plan: Plan, index: number, placeId: string, input: Pla
 }
 
 /** The same plan without one stop. The last stop can't go. */
-export function dropStop(plan: Plan, index: number, input: PlanInput): Plan {
+export function dropStop(plan: Plan, index: number, input: PlanSetting): Plan {
   if (plan.stops.length < 2) return plan;
   const stops = plan.stops.filter((_, at) => at !== index);
   const moved = lay(plan.time, stops, input, skies(input), plan.start, plan.start);
   return { ...moved, id: plan.id, label: plan.label };
+}
+
+/** A plan as the asker sends it back: which one, when, and where. */
+export type Choice = { id: string; start: number; stops: { id: string; place: string | null }[] };
+
+export function toChoice(plan: Plan): Choice {
+  return {
+    id: plan.id,
+    start: plan.start,
+    stops: plan.stops.map((stop) => ({ id: stop.id, place: stop.place?.id ?? null })),
+  };
+}
+
+/**
+ * The chosen plan with the asker's changes, built again from the plans we made.
+ * Null when it asks for something that was never on offer.
+ */
+export function applyChoice(plans: readonly Plan[], choice: Choice, input: PlanSetting): Plan | null {
+  let plan = plans.find((entry) => entry.id === choice.id);
+  if (!plan || choice.stops.length === 0) return null;
+
+  for (let index = 0; index < plan.stops.length; ) {
+    const wanted = choice.stops[index];
+    if (wanted?.id !== plan.stops[index].id) {
+      if (plan.stops.length === 1) return null;
+      plan = dropStop(plan, index, input);
+      continue;
+    }
+    const now: string | null = plan.stops[index].place?.id ?? null;
+    if (wanted.place !== now) {
+      if (wanted.place === null) return null;
+      plan = swapPlace(plan, index, wanted.place, input);
+      if (plan.stops[index].place?.id !== wanted.place) return null;
+    }
+    index += 1;
+  }
+  if (plan.stops.length !== choice.stops.length) return null;
+  if (choice.start === plan.start) return plan;
+  return choice.start % 5 === 0 && canStartAt(plan, choice.start) ? startPlanAt(plan, choice.start, input) : null;
 }

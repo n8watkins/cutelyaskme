@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ACTIVITIES, activitiesOn, getActivityByName, GROUPS, seasonsOn } from "./activities";
+import pictures from "../art/pictures.json";
 import { ACTIVITY_ICONS } from "./venues";
 
 describe("the list of date ideas", () => {
@@ -14,13 +15,17 @@ describe("the list of date ideas", () => {
     for (const name of Object.keys(ACTIVITY_ICONS)) expect(getActivityByName(name), name).toBeDefined();
   });
 
-  it("says when each one works, how long it takes, and what to draw", () => {
+  it("says when each one works and how long it takes", () => {
     for (const activity of ACTIVITIES) {
       expect(activity.parts.length, activity.id).toBeGreaterThan(0);
       expect(activity.minutes, activity.id).toBeGreaterThanOrEqual(15);
-      expect(activity.art.length, activity.id).toBeGreaterThan(20);
       expect(GROUPS.some((group) => group.id === activity.group), activity.id).toBe(true);
     }
+  });
+
+  it("knows what to draw for every one of them", () => {
+    expect(Object.keys(pictures).sort()).toEqual(ACTIVITIES.map((activity) => activity.id).sort());
+    for (const [id, art] of Object.entries(pictures)) expect(art.length, id).toBeGreaterThan(20);
   });
 
   it("has something in every group all year round", () => {
