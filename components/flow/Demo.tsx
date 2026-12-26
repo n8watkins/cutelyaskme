@@ -39,18 +39,25 @@ const STEPS = ["The ask", "Sam's answer", "Your half", "The plans"] as const;
 
 const never = () => () => {};
 
+type DemoProps = {
+  /** Above everything on a computer. A phone has no room for it. */
+  intro?: ReactNode;
+  /** What to do next, once they've seen all of it. */
+  next?: ReactNode;
+};
+
 /** The whole app on two phones, played by one person. Nothing is sent or kept. */
-export function Demo({ intro, className = "" }: { intro?: ReactNode; className?: string }) {
+export function Demo(props: DemoProps) {
   // The demo is all about today, and only the browser knows which day that is.
   const live = useSyncExternalStore(never, () => true, () => false);
   return (
-    <div className={`demo flex h-dvh flex-col lg:h-auto lg:min-h-dvh ${className}`}>
-      {live ? <Play intro={intro} /> : <p className="m-auto p-8 text-lg font-black">Setting up two phones</p>}
+    <div className="demo flex h-dvh flex-col lg:h-auto lg:min-h-dvh">
+      {live ? <Play {...props} /> : <p className="m-auto p-8 text-lg font-black">Setting up two phones</p>}
     </div>
   );
 }
 
-function Play({ intro }: { intro?: ReactNode }) {
+function Play({ intro, next }: DemoProps) {
   const [guess] = useState(() => nowIn(DEMO_ZONE));
   const [story] = useState(() => demoStory(guess.today));
   const fresh: World = {
@@ -117,9 +124,9 @@ function Play({ intro }: { intro?: ReactNode }) {
         answer,
         half: world.half,
         made: world.plans,
+        date: date && dateView(date.plan, "asker", date.mode),
         planId: null,
       }}
-      setDate={date && dateView(date.plan, "asker", date.mode)}
       newAskHref={null}
       leftOutNote="This demo only knows a few hundred places. The real app looks everywhere."
       api={{
@@ -175,7 +182,7 @@ function Play({ intro }: { intro?: ReactNode }) {
   return (
     <div className="flex min-h-0 flex-1 flex-col lg:mx-auto lg:w-full lg:max-w-[1240px] lg:flex-row lg:items-center lg:justify-center lg:gap-12 lg:px-8 lg:py-8">
       <div className="shrink-0 lg:w-[19rem]">
-        {intro}
+        {intro ? <div className="hidden lg:block">{intro}</div> : null}
         <div className="flex items-center justify-between gap-3 px-4 py-1 lg:block lg:p-0">
           <p className="text-[0.92rem] font-bold leading-snug lg:text-lg">
             <b className="font-black">This is a demo.</b> You play both people, and nothing is sent.
@@ -219,6 +226,7 @@ function Play({ intro }: { intro?: ReactNode }) {
             ? `That's all of it. Tap "${STEPS[0]}" to start over.`
             : "Tap one to skip ahead with made-up answers. The places are real spots in Los Angeles."}
         </p>
+        {over && next ? <div className="mt-5 hidden lg:block">{next}</div> : null}
       </div>
 
       <div role="tablist" aria-label="Whose phone" className="grid shrink-0 grid-cols-2 px-3 lg:hidden">
@@ -256,7 +264,8 @@ function Play({ intro }: { intro?: ReactNode }) {
       </div>
 
       {elsewhere || over ? (
-        <div className="demo-next shrink-0 px-4 pb-[max(0.8rem,env(safe-area-inset-bottom))] pt-3 lg:hidden">
+        <div className="demo-next grid shrink-0 gap-2 px-4 pb-[max(0.8rem,env(safe-area-inset-bottom))] pt-3 lg:hidden">
+          {elsewhere ? null : next}
           <button
             type="button"
             onClick={() => (elsewhere ? setSide(turn) : jump(0))}

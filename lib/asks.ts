@@ -1,18 +1,23 @@
 import type { InStatement, InValue, Transaction } from "@libsql/client";
 import { eq, type SQL } from "drizzle-orm";
-import type { DateMode, Reply } from "./ask-input";
-import { planAsRows } from "./ask-plan";
+import { MAX_DAYS_AHEAD, type Reply } from "./ask-input";
+import { isStillToCome, planAsRows } from "./ask-plan";
 import { db, getDbClient } from "./db";
 import { asks, datePlans, invites, planStops } from "./db/schema";
 import type { Answer, Ask, AskerHalf, LeftOut, Plan } from "./flow/types";
-import type { AskedView, AskerView } from "./flow/views";
+import { dateView, type AskedView, type AskerView, type DateMode } from "./flow/views";
 import { databaseErrorSummary } from "./log";
 import { enqueueInviteNotification, enqueuePlanNotifications } from "./notification-outbox";
 
 // Asks and answers in the database. What each side may be told about them is
 // decided here, in askerView and askedView (docs/ask-flow.md, "Who sees what").
 
-export type SavedAsk = { invite: typeof invites.$inferSelect; ask: typeof asks.$inferSelect };
+export type SavedAsk = {
+  invite: typeof invites.$inferSelect;
+  ask: typeof asks.$inferSelect;
+  /** The date that came of it, for the rest of the app. */
+  plan: { id: string; canceledAt: string | null } | null;
+};
 
 export async function createAsk(
   senderId: string,
@@ -42,9 +47,10 @@ export function findAskByToken(token: string): Promise<SavedAsk | null> {
 async function find(which: SQL): Promise<SavedAsk | null> {
   try {
     const [saved] = await db
-      .select({ invite: invites, ask: asks })
+      .select({ invite: invites, ask: asks, plan: { id: datePlans.id, canceledAt: datePlans.canceledAt } })
       .from(asks)
       .innerJoin(invites, eq(invites.id, asks.inviteId))
+      .leftJoin(datePlans, eq(datePlans.inviteId, asks.inviteId))
       .where(which)
       .limit(1);
     return saved ?? null;
@@ -57,22 +63,11 @@ async function find(which: SQL): Promise<SavedAsk | null> {
 /** Everything the asker's page needs, or null when this isn't their ask. */
 export async function loadAskerView(id: string, userId: string): Promise<AskerView | null> {
   const saved = await findAsk(id);
-  if (!saved || saved.invite.senderId !== userId) return null;
-  const [plan] = await db
-    .select({ id: datePlans.id })
-    .from(datePlans)
-    .where(eq(datePlans.inviteId, id))
-    .limit(1);
-  return askerView(saved, plan?.id ?? null);
+  return saved?.invite.senderId === userId ? askerView(saved) : null;
 }
 
-/** Everything the link shows, or null when it doesn't lead to an ask. */
-export async function loadAskedView(token: string): Promise<AskedView | null> {
-  const saved = await findAskByToken(token);
-  return saved && askedView(saved);
-}
-
-export function askState({ invite, ask }: SavedAsk): AskerView["state"] {
+export function askState({ invite, ask, plan }: SavedAsk): AskerView["state"] {
+  if (plan?.canceledAt) return "off";
   if (invite.status === "completed") return "set";
   if (ask.declinedAt) return "no";
   return ask.answeredAt ? "yes" : "waiting";
@@ -83,32 +78,41 @@ export const CANNOT_PLAN = {
   waiting: "They haven't answered yet. We'll email you when they do.",
   no: "They can't make this one, so there is nothing to plan.",
   set: "This date is already set.",
-} as const satisfies Record<Exclude<AskerView["state"], "yes">, string>;
+  off: "This date was called off. Send a new ask for another day.",
+  late: "The days they picked have gone by. Send a new ask for another day.",
+} as const satisfies Record<Exclude<AskerView["state"], "yes"> | "late", string>;
 
-export function askerView(saved: SavedAsk, planId: string | null): AskerView {
-  const { invite, ask } = saved;
+export function askerView(saved: SavedAsk): AskerView {
+  const { invite, ask, plan } = saved;
+  const state = askState(saved);
   return {
     id: invite.id,
     token: invite.token,
     ask: cardOf(saved),
     timeZone: ask.timezone,
-    state: askState(saved),
+    state,
     note: ask.declineNote ?? "",
     answer: ask.answer && withoutArea(ask.answer),
     half: ask.half,
-    made: ask.plans,
-    planId,
+    made: state === "yes" ? ask.plans : null,
+    date: ask.chosen && dateView(ask.chosen.plan, "asker", ask.chosen.mode),
+    planId: plan?.id ?? null,
   };
 }
 
-export function askedView(saved: SavedAsk): AskedView {
-  const state = { waiting: "open", no: "no", yes: "sent", set: "set" } as const;
+/** Everything the link shows. */
+export function askedView(saved: SavedAsk, now: Date): AskedView {
+  const { invite, ask } = saved;
+  const state = ({ waiting: "open", no: "no", yes: "sent", set: "set", off: "off" } as const)[askState(saved)];
+  // A surprise is over once the date starts. One that was called off is kept.
+  const started = state === "set" && !!ask.chosen && !isStillToCome(ask.chosen.plan, ask.timezone, now);
   return {
-    token: saved.invite.token,
+    token: invite.token,
     ask: cardOf(saved),
-    timeZone: saved.ask.timezone,
-    state: state[askState(saved)],
-    picks: saved.ask.answer?.picks ?? [],
+    timeZone: ask.timezone,
+    state,
+    picks: ask.answer?.picks ?? [],
+    date: ask.chosen && dateView(ask.chosen.plan, "asked", started ? "share" : ask.chosen.mode),
   };
 }
 
@@ -190,11 +194,11 @@ export async function setDate(
     });
     if (claimed.rowsAffected !== 1) return false;
     // The date has its places now, so there is no more use for where they come from.
-    const cleared = await transaction.execute({
-      sql: "UPDATE asks SET answer = json_remove(answer, '$.area') WHERE invite_id = ? AND planned_at = ?",
-      args: [invite.id, ask.plannedAt],
+    const kept = await transaction.execute({
+      sql: "UPDATE asks SET chosen = ?, answer = json_remove(answer, '$.area') WHERE invite_id = ? AND planned_at = ?",
+      args: [JSON.stringify({ plan, mode }), invite.id, ask.plannedAt],
     });
-    if (cleared.rowsAffected !== 1) return false;
+    if (kept.rowsAffected !== 1) return false;
 
     await transaction.execute(
       statement(
@@ -217,6 +221,18 @@ export async function setDate(
     return true;
   });
   return won ? planId : null;
+}
+
+/**
+ * Forgets where people were coming from when no date came of it. Two months after
+ * an answer, every day anyone could pick has gone by.
+ */
+export async function forgetOldAreas(now: Date): Promise<void> {
+  await getDbClient().execute({
+    sql: `UPDATE asks SET answer = json_remove(answer, '$.area')
+      WHERE answered_at < ? AND json_type(answer, '$.area') IS NOT NULL`,
+    args: [new Date(now.getTime() - (MAX_DAYS_AHEAD + 2) * 24 * 60 * 60 * 1000).toISOString()],
+  });
 }
 
 /** A query built by Drizzle, for the plain transactions the outbox works in. */

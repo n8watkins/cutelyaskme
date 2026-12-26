@@ -1,5 +1,5 @@
 import type { Answer, Ask, AskerHalf, Hop, LeftOut, Place, Plan } from "./types";
-import { splitTime } from "./times";
+import { daysBetween, splitTime } from "./times";
 import { hints } from "./words";
 
 // What each side's screens are told about an ask. Built on the server, read in
@@ -11,14 +11,16 @@ export type AskerView = {
   token: string;
   ask: Ask;
   timeZone: string;
-  /** Nobody has answered, they can't make it, they said yes, or the date is set. */
-  state: "waiting" | "no" | "yes" | "set";
+  /** Nobody has answered, they can't make it, they said yes, the date is set, or it was called off. */
+  state: "waiting" | "no" | "yes" | "set" | "off";
   /** What came with a no. */
   note: string;
   /** What they sent back, without where they're coming from. */
   answer: Omit<Answer, "area"> | null;
   half: AskerHalf | null;
   made: { plans: Plan[]; leftOut: LeftOut[] } | null;
+  /** Once the date is set, also when it was called off later. */
+  date: DateView | null;
   planId: string | null;
 };
 
@@ -30,9 +32,9 @@ export type AskedView = {
   token: string;
   ask: Ask;
   timeZone: string;
-  state: "open" | "no" | "sent" | "set";
+  state: "open" | "no" | "sent" | "set" | "off";
   picks: string[];
-  /** Once the date is set. */
+  /** Once the date is set, also when it was called off later. */
   date: DateView | null;
 };
 
@@ -80,4 +82,9 @@ export function dateView(plan: Plan, who: "asker" | "asked", mode: DateMode): Da
           place: place && { name: place.name, address: place.address, lat: place.lat, lng: place.lng },
         })),
   };
+}
+
+/** The date has been. One that runs past midnight ends on the day after. */
+export function isOver(date: DateView, now: { today: string; minute: number }): boolean {
+  return daysBetween(date.day, now.today) * 1440 + now.minute > date.end;
 }

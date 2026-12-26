@@ -17,13 +17,26 @@ export type AskDraft = { to: string; from: string; look: LookId | null; times: T
 const EMPTY: AskDraft = { to: "", from: "", look: null, times: [] };
 const STEPS = ["card", "times", "send"] as const;
 
-function readDraft(saved: unknown): AskDraft {
+export function readAskDraft(saved: unknown): AskDraft {
   const { to, from, look, times } = (saved ?? {}) as Partial<Record<keyof AskDraft, unknown>>;
   return {
     to: typeof to === "string" ? to : "",
     from: typeof from === "string" ? from : "",
     look: isLookId(look) ? look : null,
     times: Array.isArray(times) ? times.filter(isTimeKey) : [],
+  };
+}
+
+/** What's written so far, tidied up. Null while something is still missing. */
+export function askFrom(draft: AskDraft, now: Now): Ask | null {
+  // A draft from last week still has last week's times in it.
+  const times = draft.times.filter((time) => isAhead(time, now.today, now.minute));
+  if (!draft.to.trim() || !draft.from.trim() || times.length === 0) return null;
+  return {
+    to: formatName(draft.to),
+    from: formatName(draft.from),
+    look: draft.look ?? looksFor(now.today)[0].id,
+    times,
   };
 }
 
@@ -52,7 +65,7 @@ export function NewAsk({
   onSend: (ask: Ask) => Promise<void>;
 }) {
   const now = useNow(timeZone, guess);
-  const [draft, setDraft] = useDraft(draftKey, start, readDraft);
+  const [draft, setDraft] = useDraft(draftKey, start, readAskDraft);
   const { step: wanted, go, back } = useSteps(STEPS, inAddress);
   const [weeks, setWeeks] = useState(1);
   const [trouble, setTrouble] = useState<string | null>(null);
@@ -68,7 +81,6 @@ export function NewAsk({
   const to = formatName(draft.to);
   const from = formatName(draft.from);
   const named = draft.to.trim() !== "" && draft.from.trim() !== "";
-  // A draft from last week still has last week's times in it.
   const times = draft.times.filter((time) => isAhead(time, now.today, now.minute));
   const step = !named ? "card" : wanted === "send" && times.length === 0 ? "times" : wanted;
 
@@ -150,7 +162,7 @@ export function NewAsk({
     setBusy(true);
     setTrouble(null);
     try {
-      await onSend({ to, from, look, times });
+      await onSend(askFrom(draft, now)!);
     } catch (error) {
       setTrouble(error instanceof Error ? error.message : "That didn't work. Try again in a moment.");
       setBusy(false);

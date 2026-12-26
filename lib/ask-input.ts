@@ -12,6 +12,7 @@ import {
   type Need,
   type TimeKey,
 } from "./flow/types";
+import type { DateMode } from "./flow/views";
 import { isLookId } from "./looks";
 import { dateKeyInTimeZone, isValidTimeZone } from "./plan-time";
 
@@ -21,14 +22,12 @@ import { dateKeyInTimeZone, isValidTimeZone } from "./plan-time";
 
 /** The longest real answer is under 4 KB. */
 const MAX_BODY_BYTES = 8 * 1024;
-const MAX_TIMES = 28;
-const MAX_DAYS_AHEAD = 60;
+/** Three weeks of four parts a day, all of them. */
+const MAX_TIMES = 3 * 7 * 4;
+export const MAX_DAYS_AHEAD = 60;
 const MAX_NAME = 40;
 const MAX_NOTE = 280;
 const MAX_LABEL = 80;
-
-/** How the date is shown to the asked person: all of it now, or when it starts. */
-export type DateMode = "share" | "surprise";
 
 /** What the link sends back: an answer, or a no with whatever they said with it. */
 export type Reply = { answer: Answer } | { decline: true; note: string };
@@ -85,6 +84,7 @@ export function parseReply(body: unknown, today: string): Reply | null {
   return decline === true && answer === undefined && said !== null ? { decline, note: said } : null;
 }
 
+/** The asker can leave the ideas to the other one, who always has some. */
 export function parseHalf(body: unknown, today: string): AskerHalf | null {
   return halfOf(fieldsOf(body).half, today);
 }
@@ -109,7 +109,7 @@ function answerOf(value: unknown, today: string): Answer | null {
   const { needs, note } = fieldsOf(value);
   const known = listOf(needs, isNeed, NEEDS.length);
   const said = noteOf(note);
-  return half && known && said !== null ? { ...half, needs: known, note: said } : null;
+  return half?.picks.length && known && said !== null ? { ...half, needs: known, note: said } : null;
 }
 
 /** What both of them fill in: ideas, times, where from and how far. */
@@ -119,7 +119,7 @@ function halfOf(value: unknown, today: string): AskerHalf | null {
   const times = timesOf(fields.times, today);
   const area = areaOf(fields.area);
   const reach = REACHES.find((minutes) => minutes === fields.reach);
-  return picks?.length && times && area && reach ? { picks, times, area, reach } : null;
+  return picks && times && area && reach ? { picks, times, area, reach } : null;
 }
 
 /**

@@ -3,8 +3,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { parseHalf, readBody } from "@/lib/ask-input";
 import { askState, CANNOT_PLAN, findAsk, savePlans } from "@/lib/asks";
 import { draftPlans, finishPlans } from "@/lib/flow/plan";
-import { isAhead } from "@/lib/flow/times";
-import type { Answer } from "@/lib/flow/types";
 import { databaseErrorSummary, logError } from "@/lib/log";
 import { lookUp } from "@/lib/place-search";
 import { dateKeyInTimeZone, minuteInTimeZone } from "@/lib/plan-time";
@@ -37,15 +35,15 @@ export async function POST(
     );
   }
 
-  // Both of them have to be free, so taking a time away from one side is enough.
-  const minute = minuteInTimeZone(now, timeZone)!;
-  const times = half.times.filter((time) => isAhead(time, today, minute));
+  const { answer } = saved.ask;
+  // Forgotten once every day they picked has gone by.
+  if (!answer?.area) return NextResponse.json({ message: CANNOT_PLAN.late }, { status: 409 });
   const draft = draftPlans({
     today,
+    minute: minuteInTimeZone(now, timeZone)!,
     timeZone,
-    asker: { ...half, times },
-    // Where they come from is only taken out when the date is set, and it isn't yet.
-    asked: saved.ask.answer as Answer,
+    asker: half,
+    asked: { ...answer, area: answer.area },
   });
 
   try {
@@ -66,7 +64,7 @@ export async function POST(
       }
     }
 
-    const made = finishPlans(draft, places);
+    const made = finishPlans(draft, places, failed);
     if (!(await savePlans(id, half, made))) {
       return NextResponse.json({ message: CANNOT_PLAN.set }, { status: 409 });
     }

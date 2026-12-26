@@ -3,10 +3,10 @@
 import { useId, useState } from "react";
 import type { Area } from "@/lib/areas";
 import { ideasFor } from "@/lib/flow/sheet";
-import { daysFrom, isAhead, isTimeKey, sortTimes } from "@/lib/flow/times";
+import { dayName, daysFrom, isAhead, isTimeKey, sortTimes } from "@/lib/flow/times";
 import { MAX_PICKS, NEEDS, REACHES, type Answer, type Need, type Reach, type TimeKey } from "@/lib/flow/types";
-import type { AskedView } from "@/lib/flow/views";
-import { NEED_NAMES } from "@/lib/flow/words";
+import { isOver, type AskedView } from "@/lib/flow/views";
+import { clock, NEED_NAMES } from "@/lib/flow/words";
 import type { LatLng } from "@/lib/geo";
 import { AreaPicker, ReachPicker, type AreaSearch } from "./AreaPicker";
 import { AskCard } from "./AskCard";
@@ -87,7 +87,8 @@ export function AskedSide({
   const { step: wanted, go, back } = useSteps(STEPS, inAddress);
   const [trouble, setTrouble] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<"sent" | "no" | null>(null);
+  /** What they just sent, until the server says the same. */
+  const [done, setDone] = useState<{ state: "sent" | "no"; picks: string[] } | null>(null);
 
   const change = (part: Partial<Draft>) => {
     setTrouble(null);
@@ -96,7 +97,7 @@ export function AskedSide({
   const offered = sortTimes(ask.times.filter((time) => isAhead(time, now.today, now.minute)));
   const times = draft.times.filter((time) => isAhead(time, now.today, now.minute));
   const ideas = ideasFor(offered.length > 0 ? offered : ask.times);
-  const state = done ?? view.state;
+  const state = view.state === "open" && done ? done.state : view.state;
 
   if (state === "no") {
     return (
@@ -115,6 +116,20 @@ export function AskedSide({
       </Desk>
     );
   }
+  if (state === "off") {
+    return (
+      <Desk look={look}>
+        <Screen key="off" title="The date is off" lead={`${from} had to call it off.`}>
+          {view.date ? (
+            <p className="paper tilt-b rounded-lg px-5 py-4 text-lg font-extrabold leading-snug">
+              It was {dayName(view.date.day)} at {clock(view.date.start)}. If it&apos;s in your calendar, you can take
+              it out.
+            </p>
+          ) : null}
+        </Screen>
+      </Desk>
+    );
+  }
   if (state === "set" && view.date) {
     return (
       <DateSet
@@ -123,12 +138,13 @@ export function AskedSide({
         look={look}
         link={link}
         timeZone={view.timeZone}
+        over={isOver(view.date, now)}
         celebrate={draftKey ? `${draftKey}:set` : true}
       />
     );
   }
   if (state === "sent" || state === "set") {
-    const picks = done ? draft.picks : view.picks;
+    const picks = done?.picks ?? view.picks;
     return (
       <Desk look={look}>
         <Screen
@@ -150,7 +166,7 @@ export function AskedSide({
     setTrouble(null);
     try {
       await action();
-      setDone(after);
+      setDone({ state: after, picks: draft.picks });
       forget();
     } catch (error) {
       setTrouble(error instanceof Error ? error.message : "That didn't send. Try again in a moment.");
@@ -166,14 +182,14 @@ export function AskedSide({
     case "card":
       return (
         <Desk look={look}>
-          <main className="mx-auto flex w-full max-w-[460px] flex-1 flex-col justify-center px-5 pb-4 pt-6">
+          <div className="mx-auto flex w-full max-w-[460px] flex-1 flex-col justify-center px-5 pb-4 pt-6">
             <h1 className="sr-only">
               {ask.to}, {from} is asking you out
             </h1>
             <AskCard look={look} to={ask.to} from={from} />
             <YesNo onYes={() => go("picks")} />
             <QuietButton onClick={() => go("sorry")}>I really can&apos;t make it</QuietButton>
-          </main>
+          </div>
         </Desk>
       );
 

@@ -189,14 +189,18 @@ async function deliverClaimedNotificationJobs(
           canceled += 1;
           continue;
         }
+        // Whoever got an ask has one page for all of it, and that is the link.
+        const url = ask && invite ? `/invite/${invite.token}` : `/plan/${plan.id}`;
         const pushResult = await sendPushToSubscription(
             job.targetId,
             plan.recipientId,
             job.kind === "date_canceled"
               ? {
                   title: "A little change of plans 💌",
-                  body: "Tonight's plan was called off - more soon 💌",
-                  url: `/plan/${plan.id}`,
+                  body: ask
+                    ? `${senderName} had to call off your date.`
+                    : "Tonight's plan was called off - more soon 💌",
+                  url,
                   tag: job.id,
                 }
               : {
@@ -208,7 +212,7 @@ async function deliverClaimedNotificationJobs(
                     plan.notificationMode === "share"
                       ? `${senderName} locked in the spots for your date - tap to see the plan.`
                       : `${senderName} has a date all planned for you ✨`,
-                  url: `/plan/${plan.id}`,
+                  url,
                   tag: job.id,
                 },
         );

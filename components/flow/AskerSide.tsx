@@ -25,11 +25,13 @@ import { PlanTicket } from "./PlanTicket";
 import { ShareLink } from "./ShareLink";
 import { Sticker } from "./Sticker";
 import { TrayBar } from "./Tray";
-import { Desk, MainButton, QuietButton, Screen, Trouble } from "./ui";
+import { Desk, MainButton, MainLink, Pick, QuietButton, Screen, Trouble } from "./ui";
 
 export type AskerApi = {
   plan: (half: AskerHalf) => Promise<{ plans: Plan[]; leftOut: LeftOut[] }>;
   set: (choice: Choice, mode: DateMode) => Promise<void>;
+  /** Left out in the demo. */
+  callOff?: () => Promise<void>;
   search?: AreaSearch;
   locate?: (point: LatLng) => Promise<Area | null>;
   /** The demo hands the link to the other phone on the page. */
@@ -60,7 +62,6 @@ export function AskerSide({
   guess,
   api,
   link,
-  setDate = null,
   draftKey = null,
   inAddress = false,
   newAskHref = "/ask",
@@ -71,8 +72,6 @@ export function AskerSide({
   api: AskerApi;
   /** The link they send. */
   link: string;
-  /** Once it's set. */
-  setDate?: DateView | null;
   draftKey?: string | null;
   inAddress?: boolean;
   /** Null in the demo, which has its own way back to the start. */
@@ -82,9 +81,33 @@ export function AskerSide({
 }) {
   const { ask } = view;
   const [sent, setSent] = useState(false);
+  /** The date they just set, until the server says the same. */
   const [done, setDone] = useState<DateView | null>(null);
 
-  const date = done ?? setDate;
+  if (view.state === "off") {
+    return (
+      <Desk look={ask.look}>
+        <Screen
+          title="The date is off"
+          lead={`${ask.to} sees it when they open your link. A text from you is kinder.`}
+          foot={
+            <ShareLink them={ask.to} label={`Text ${ask.to}`} message="I'm so sorry, I have to call off our date." />
+          }
+        >
+          {newAskHref ? (
+            <a
+              href={newAskHref}
+              className="inline-flex min-h-11 items-center font-extrabold underline decoration-2 underline-offset-4"
+            >
+              Ask for another day
+            </a>
+          ) : null}
+        </Screen>
+      </Desk>
+    );
+  }
+
+  const date = done ?? view.date;
   if (date) {
     return (
       <DateSet
@@ -94,6 +117,7 @@ export function AskerSide({
         link={link}
         timeZone={view.timeZone}
         celebrate={done !== null}
+        note={view.planId && api.callOff ? <CallOff them={ask.to} callOff={api.callOff} /> : null}
         foot={
           <ShareLink
             them={ask.to}
@@ -143,16 +167,7 @@ export function AskerSide({
         <Screen
           title={`${ask.to} can't make it`}
           lead="It took guts to ask, and now you know."
-          foot={
-            newAskHref ? (
-              <a
-                href={newAskHref}
-                className="stuck main-button flex min-h-14 w-full items-center justify-center rounded-full px-6 text-lg font-extrabold"
-              >
-                Make another ask
-              </a>
-            ) : null
-          }
+          foot={newAskHref ? <MainLink href={newAskHref}>Make another ask</MainLink> : null}
         >
           {view.note ? <Quote from={ask.to}>{view.note}</Quote> : null}
         </Screen>
@@ -168,10 +183,54 @@ export function AskerSide({
       api={api}
       draftKey={draftKey}
       inAddress={inAddress}
+      newAskHref={newAskHref}
       leftOutNote={leftOutNote}
       onSet={(plan) => setDone(dateView(plan, "asker", "share"))}
     />
   ) : null;
+}
+
+/** Hard to do by accident, easy to find when something comes up. */
+function CallOff({ them, callOff }: { them: string; callOff: () => Promise<void> }) {
+  const [sure, setSure] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [trouble, setTrouble] = useState<string | null>(null);
+
+  if (!sure) {
+    return (
+      <QuietButton className="mt-5" onClick={() => setSure(true)}>
+        I have to call it off
+      </QuietButton>
+    );
+  }
+  return (
+    <div className="paper mt-7 rounded-lg px-5 py-4">
+      <h2 className="text-xl font-black">Call it off?</h2>
+      <p className="mt-1 font-bold leading-snug">You can&apos;t turn this back on. {them} sees it on the same link.</p>
+      <div className="mt-4 grid gap-3">
+        <Trouble>{trouble}</Trouble>
+        <Pick on={false} onClick={() => setSure(false)}>
+          Keep our date
+        </Pick>
+        <Pick
+          on={false}
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            setTrouble(null);
+            try {
+              await callOff();
+            } catch (error) {
+              setTrouble(error instanceof Error ? error.message : "That didn't work. Try again in a moment.");
+              setBusy(false);
+            }
+          }}
+        >
+          {busy ? "Calling it off" : "Call it off"}
+        </Pick>
+      </div>
+    </div>
+  );
 }
 
 function Quote({ from, children }: { from: string; children: string }) {
@@ -190,6 +249,7 @@ function Planning({
   api,
   draftKey,
   inAddress,
+  newAskHref,
   leftOutNote,
   onSet,
 }: {
@@ -199,6 +259,7 @@ function Planning({
   api: AskerApi;
   draftKey: string | null;
   inAddress: boolean;
+  newAskHref: string | null;
   leftOutNote?: string;
   onSet: (plan: Plan) => void;
 }) {
@@ -260,6 +321,18 @@ function Planning({
       setBusy(false);
     }
   };
+
+  if (theirs.length === 0) {
+    return (
+      <Desk look={look}>
+        <Screen
+          title="Those days have gone by"
+          lead={`${to} said yes, but every day they picked is over. Send a new ask with days that are still ahead.`}
+          foot={newAskHref ? <MainLink href={newAskHref}>Ask {to} again</MainLink> : null}
+        />
+      </Desk>
+    );
+  }
 
   if (finding) {
     return (

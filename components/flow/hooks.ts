@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { nowIn } from "@/lib/flow/times";
 
 export type Now = { today: string; minute: number };
@@ -59,6 +60,21 @@ function save(key: string, text: string | null) {
     else spare.set(key, text);
   }
   listeners.forEach((changed) => changed());
+}
+
+/** What's saved under a key right now, or null. For code outside a screen. */
+export function readDraft<T>(key: string, check: (saved: unknown) => T): T | null {
+  const text = load(key);
+  if (text === null) return null;
+  try {
+    return check(JSON.parse(text));
+  } catch {
+    return null;
+  }
+}
+
+export function keepDraft(key: string, draft: unknown) {
+  save(key, JSON.stringify(draft));
 }
 
 /**
@@ -158,4 +174,30 @@ export function useSteps<S extends string>(steps: readonly [S, ...S[]], inAddres
   }, [address, inAddress, step, steps]);
 
   return { step, go, back };
+}
+
+const never = () => () => {};
+
+/** A page of ours in full, for a text or a calendar. Only the browser knows which site it's on. */
+export function useAddress(path: string): string {
+  return useSyncExternalStore(never, () => new URL(path, window.location.origin).href, () => path);
+}
+
+const LOOK_AGAIN_AFTER = 60_000;
+
+/** Asks the server for news while they wait: when they come back to the page, and once a minute. */
+export function useFresh(waiting: boolean) {
+  const router = useRouter();
+  useEffect(() => {
+    if (!waiting) return;
+    const look = () => {
+      if (document.visibilityState === "visible") router.refresh();
+    };
+    document.addEventListener("visibilitychange", look);
+    const timer = setInterval(look, LOOK_AGAIN_AFTER);
+    return () => {
+      document.removeEventListener("visibilitychange", look);
+      clearInterval(timer);
+    };
+  }, [router, waiting]);
 }

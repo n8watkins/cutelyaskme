@@ -34,7 +34,7 @@ function Leg({ minutes }: { minutes: number }) {
 /** While we look things up: two envelopes find each other. */
 export function Finding({ them }: { them: string }) {
   return (
-    <main className="mx-auto flex w-full max-w-[460px] flex-1 flex-col justify-center px-5 pb-24">
+    <div className="mx-auto flex w-full max-w-[460px] flex-1 flex-col justify-center px-5 pb-24">
       <div aria-hidden className="mb-10 flex items-center justify-center gap-6">
         <Envelope className="from-left" />
         <Icon name="heart" filled className="beat h-12 w-12 text-[var(--main)]" />
@@ -46,7 +46,7 @@ export function Finding({ them }: { them: string }) {
       <p className="mx-auto mt-3 max-w-[19rem] text-center text-lg font-bold leading-snug text-[var(--soft)]">
         Places you&apos;d both like, a fair trip for you and {them}, and a time that works.
       </p>
-    </main>
+    </div>
   );
 }
 

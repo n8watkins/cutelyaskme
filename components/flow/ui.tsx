@@ -97,6 +97,9 @@ function Steps({ at, of }: { at: number; of: number }) {
   );
 }
 
+const MAIN =
+  "stuck main-button flex min-h-14 w-full items-center justify-center gap-2 rounded-full px-6 text-lg font-extrabold";
+
 export function MainButton({ busy = false, className = "", children, ...props }: ComponentProps<"button"> & { busy?: boolean }) {
   return (
     <button
@@ -104,11 +107,16 @@ export function MainButton({ busy = false, className = "", children, ...props }:
       {...props}
       aria-busy={busy || undefined}
       disabled={props.disabled || busy}
-      className={`stuck main-button flex min-h-14 w-full items-center justify-center gap-2 rounded-full px-6 text-lg font-extrabold ${className}`}
+      className={`${MAIN} ${className}`}
     >
       {children}
     </button>
   );
+}
+
+/** The main button of a screen that leads to another page. */
+export function MainLink({ className = "", ...props }: ComponentProps<"a">) {
+  return <a {...props} className={`${MAIN} ${className}`} />;
 }
 
 /** A second choice under the main button. Plain text, so it never competes. */
