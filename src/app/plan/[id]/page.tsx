@@ -207,7 +207,7 @@ export default async function PlanPage({ params }: PlanPageProps) {
     // F4: canceled → a quiet called-off state. No planner, no widgets, no edits.
     if (canceled) {
       return (
-        <main className="mx-auto max-w-lg px-4 py-10">
+        <main className="mx-auto w-full max-w-lg px-4 py-10">
           <div className="mb-6 text-center">
             <div className="mb-2 text-5xl">💔</div>
             <h1 className="text-3xl font-black text-[#3a2530]">This one&apos;s been called off</h1>
@@ -260,7 +260,7 @@ export default async function PlanPage({ params }: PlanPageProps) {
       if (mapUrl) void trackApiUsage("static-maps");
 
       return (
-        <main className="mx-auto max-w-lg px-4 py-10">
+        <main className="mx-auto w-full max-w-lg px-4 py-10">
           <div className="mb-6 text-center">
             <div className="mb-2 text-5xl">💞</div>
             <h1 className="text-3xl font-black text-[#3a2530]">
@@ -377,14 +377,14 @@ export default async function PlanPage({ params }: PlanPageProps) {
   // no itinerary, no post-date widgets.
   if (canceled) {
     return (
-      <main className="mx-auto max-w-lg px-4 py-10">
+      <main className="mx-auto w-full max-w-lg px-4 py-10">
         <div className="rounded-[24px] border-2 border-[#ffd6e8] bg-white/90 p-8 text-center shadow-sm">
           <div className="mb-2 text-5xl">💔</div>
           <h1 className="text-3xl font-black text-[#3a2530]">
             This one&apos;s been called off
           </h1>
           <p className="mt-2 text-[#8a6a78]">
-            Tonight&apos;s plan was called off — more soon 💌
+            The plan was called off. More soon 💌
           </p>
         </div>
       </main>
@@ -442,7 +442,7 @@ export default async function PlanPage({ params }: PlanPageProps) {
   }
 
   return (
-    <main className="mx-auto max-w-lg px-4 py-10">
+    <main className="mx-auto w-full max-w-lg px-4 py-10">
       <div className="mb-6 text-center">
         <div className="mb-2 text-5xl">🗓️</div>
         <h1 className="text-3xl font-black text-[#3a2530]">
@@ -468,6 +468,21 @@ export default async function PlanPage({ params }: PlanPageProps) {
       <ItinerarySection itinerary={itinerary} />
 
       {!dateOver && <RouteNavLinks stops={navStops} legModes={legModes} />}
+
+      {!userId && dateOver && (
+        <div className="mt-8 rounded-[24px] border-2 border-[#ffd6e8] bg-white/90 p-6 text-center">
+          <h2 className="text-lg font-black text-[#3a2530]">Want to keep this one?</h2>
+          <p className="mt-1 text-[#8a6a78]">
+            Sign in to add your photos, say how it went, and look back on it whenever you like.
+          </p>
+          <Link
+            href={`/login?returnTo=/plan/${id}`}
+            className="mt-4 inline-block rounded-full bg-[#c22f6c] px-6 py-3 font-black text-white transition hover:brightness-105"
+          >
+            Sign in to keep it
+          </Link>
+        </div>
+      )}
 
       {userId && isClaimedParticipant && dateOver && (
         <div className="mt-8">
@@ -505,7 +520,7 @@ function ItinerarySection({ itinerary }: { itinerary: ItineraryJson | null }) {
     <>
       {itinerary.timeline && itinerary.timeline.length > 0 && (
         <div className="mb-6">
-          <h2 className="mb-3 text-lg font-black text-[#3a2530]">Tonight&apos;s lineup</h2>
+          <h2 className="mb-3 text-lg font-black text-[#3a2530]">The lineup</h2>
           <div className="grid gap-3">
             {itinerary.timeline.map((entry, i) => (
               <div
@@ -527,7 +542,7 @@ function ItinerarySection({ itinerary }: { itinerary: ItineraryJson | null }) {
       )}
       {itinerary.tips && itinerary.tips.length > 0 && (
         <div className="mb-6 rounded-[24px] border-2 border-[#ffd6e8] bg-[#fff7fb] p-5">
-          <h2 className="mb-2 font-black text-[#3a2530]">Tips for tonight ✨</h2>
+          <h2 className="mb-2 font-black text-[#3a2530]">Tips for the day ✨</h2>
           <ul className="grid gap-1.5">
             {itinerary.tips.map((tip, i) => (
               <li key={i} className="flex gap-2 text-sm text-[#8a6a78]">
