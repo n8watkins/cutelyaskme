@@ -201,7 +201,7 @@ export function MemoryKeepsake({
         value={notes}
         onChange={(e) => setNotes(e.target.value)}
         rows={4}
-        placeholder="The way she laughed at the bookstore… that tiny dessert place… getting lost on the way home…"
+        placeholder="The way they laughed at the bookstore… that tiny dessert place… getting lost on the way home…"
         className="w-full resize-y rounded-2xl border-2 border-[#e7d9ff] bg-[#faf7ff] px-3 py-2 text-sm text-[#3a2530] placeholder:text-[#c0a0b0] outline-none focus:border-[#c7a6ff]"
       />
 

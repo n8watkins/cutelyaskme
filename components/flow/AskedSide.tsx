@@ -18,7 +18,7 @@ import { StickerPile } from "./StickerPile";
 import { OfferedTimes } from "./OfferedTimes";
 import { TimeGrid } from "./TimeGrid";
 import { TrayBar } from "./Tray";
-import { Desk, MainButton, Pick, QuietButton, Screen, Trouble } from "./ui";
+import { Desk, MainButton, MainLink, Pick, QuietButton, Screen, Trouble } from "./ui";
 import { YesNo } from "./YesNo";
 
 export type AskedApi = {
@@ -69,6 +69,7 @@ export function AskedSide({
   draftKey = null,
   inAddress = false,
   askHref = "/ask",
+  keepHref = null,
 }: {
   view: AskedView;
   guess: Now;
@@ -79,6 +80,8 @@ export function AskedSide({
   inAddress?: boolean;
   /** Where they'd make an ask of their own. Null in the demo. */
   askHref?: string | null;
+  /** Where they can keep the date once it has been, with their photos. */
+  keepHref?: string | null;
 }) {
   const { ask } = view;
   const { from, look } = ask;
@@ -131,6 +134,7 @@ export function AskedSide({
     );
   }
   if (state === "set" && view.date) {
+    const over = isOver(view.date, now);
     return (
       <DateSet
         date={view.date}
@@ -138,8 +142,9 @@ export function AskedSide({
         look={look}
         link={link}
         timeZone={view.timeZone}
-        over={isOver(view.date, now)}
+        over={over}
         celebrate={draftKey ? `${draftKey}:set` : true}
+        foot={over && keepHref ? <MainLink href={keepHref}>Keep it, with photos</MainLink> : undefined}
       />
     );
   }

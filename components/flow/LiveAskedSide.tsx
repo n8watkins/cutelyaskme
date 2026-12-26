@@ -31,6 +31,7 @@ export function LiveAskedSide({ view, guess }: { view: AskedView; guess: Now }) 
       link={link}
       draftKey={`cutely:reply:${view.token}`}
       inAddress
+      keepHref={`/api/invites/redeem?token=${view.token}`}
       api={{
         reply: (answer) => send(sendYes(view.token, answer)),
         decline: (note) => send(sendNo(view.token, note)),
