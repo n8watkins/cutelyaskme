@@ -40,7 +40,7 @@ export function Landing({ today }: { today: string }) {
   };
 
   return (
-    <Desk look={look} className="overflow-x-clip">
+    <Desk look={look}>
       <header className="mx-auto flex w-full max-w-[70rem] items-center justify-between px-5 pt-3 lg:px-10 lg:pt-5">
         <Link href="/" className="flow-name inline-flex min-h-11 items-center text-xl lg:text-2xl">
           Cutely Ask Me
