@@ -38,7 +38,7 @@ const timeOptions = [
     value: "20:00",
     label: "8:00 PM",
     note: "cozy evening plan",
-    icon: "🎞️",
+    icon: "🍿",
     angle: "-rotate-3",
   },
   {

@@ -2,7 +2,7 @@ import { createClient, type Client } from "@libsql/client";
 import { rm } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { reserveServiceBudget } from "./service-budget";
+import { reserveServiceBudget, returnServiceBudget } from "./service-budget";
 
 let client: Client;
 const databasePath = path.join(
@@ -28,6 +28,22 @@ beforeEach(async () => {
 afterEach(async () => {
   client.close();
   await rm(databasePath, { force: true });
+});
+
+describe("returnServiceBudget", () => {
+  it("makes room again everywhere it was counted, and never below nothing", async () => {
+    const day = { service: "places", windowStart: 1, windowEnd: 2 };
+    const limits = [{ subjectId: "user-1", limit: 5 }, { subjectId: "global", limit: 1 }];
+    const back = { service: "places", windowStart: 1, subjectIds: ["user-1", "global"] };
+
+    expect(await reserveServiceBudget(client, { ...day, limits })).toEqual({ allowed: true });
+    expect(await reserveServiceBudget(client, { ...day, limits })).toEqual({ allowed: false });
+    await returnServiceBudget(client, back);
+    await returnServiceBudget(client, back);
+    const { rows } = await client.execute("SELECT count FROM service_budgets");
+    expect(rows.map(({ count }) => count)).toEqual([0, 0]);
+    expect(await reserveServiceBudget(client, { ...day, limits })).toEqual({ allowed: true });
+  });
 });
 
 describe("reserveServiceBudget", () => {

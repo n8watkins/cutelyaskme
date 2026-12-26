@@ -11,7 +11,8 @@ import {
 } from "@/lib/db/schema";
 import type { ItineraryJson } from "@/lib/db/schema";
 import { and, eq } from "drizzle-orm";
-import { notFound } from "next/navigation";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
 import type { Venue } from "@/lib/venues";
 import { RatingWidget } from "@/components/RatingWidget";
 import { RouteNavLinks, type RouteNavStop } from "@/components/RouteNavLinks";
@@ -19,6 +20,7 @@ import { VenueVerdicts, type VerdictStop, type VerdictStatus } from "@/component
 import { MemoryKeepsake } from "@/components/MemoryKeepsake";
 import { SenderPlanningView } from "@/components/sender/SenderPlanningView";
 import { CancelDateButton } from "@/components/sender/CancelDateButton";
+import { findAsk, isMemory } from "@/lib/asks";
 import { isDateOver } from "@/lib/date-end";
 import { getUserSettingsState } from "@/lib/user-settings";
 import { browserStaticMapUrl, numberedStopMarkers } from "@/lib/static-map";
@@ -27,8 +29,7 @@ import { authorizePlanViewer } from "@/lib/plan-access";
 import { verifyPlanCapability } from "@/lib/plan-capability";
 import { planCapabilityCookieName } from "@/lib/plan-route-access";
 import { areRecipientPlanDetailsVisible } from "@/lib/plan-visibility";
-import { claimPlanRecipient } from "@/lib/plan-claim";
-import { hasVerifiedEmailAddress } from "@/lib/user-email";
+import { claimPlanRecipient, mayClaimPlan } from "@/lib/plan-claim";
 import {
   ENTREE_STOP_KEY,
   readPlanStops,
@@ -72,17 +73,6 @@ export default async function PlanPage({ params }: PlanPageProps) {
         .limit(1))[0]
     : undefined;
 
-  // Claim the plan for the recipient when she opens it signed in with the invited
-  // email — links it to her account so it shows on her dashboard.
-  if (userId && !isSender && plan.recipientId === null && invitation) {
-    const me = await currentUser();
-    if (me && hasVerifiedEmailAddress(me.emailAddresses, invitation.recipientEmail)) {
-      const claim = await claimPlanRecipient(id, plan.inviteId!, userId);
-      plan.recipientId = claim.recipientId;
-      invitation.capabilityVersion = claim.capabilityVersion;
-    }
-  }
-
   let capability = null;
   const capabilitySecret = process.env.PLAN_CAPABILITY_SECRET;
   if (capabilitySecret) {
@@ -94,6 +84,32 @@ export default async function PlanPage({ params }: PlanPageProps) {
       } catch {}
     }
   }
+
+  // Claim the plan for the recipient when they open it signed in, with the invited
+  // email or, when it was sent as a link, with the cookie the link left. That links
+  // it to their account so it shows on their dashboard.
+  if (userId && !isSender && plan.recipientId === null && invitation) {
+    const me = await currentUser();
+    if (
+      me &&
+      mayClaimPlan(
+        {
+          id: plan.id,
+          senderId: plan.senderId,
+          recipientId: plan.recipientId,
+          inviteId: plan.inviteId,
+          capabilityVersion: invitation.capabilityVersion,
+        },
+        invitation.recipientEmail,
+        { userId, capability, emailAddresses: me.emailAddresses },
+      )
+    ) {
+      const claim = await claimPlanRecipient(id, plan.inviteId!, userId);
+      plan.recipientId = claim.recipientId;
+      invitation.capabilityVersion = claim.capabilityVersion;
+    }
+  }
+
   const access = authorizePlanViewer(
     {
       id: plan.id,
@@ -105,6 +121,12 @@ export default async function PlanPage({ params }: PlanPageProps) {
     { userId, capability },
   );
   if (!access.allowed) notFound();
+
+  // A date that came from an ask lives on the ask's own pages until it's over.
+  const saved = plan.inviteId ? await findAsk(plan.inviteId) : null;
+  if (saved && !isMemory(saved, new Date())) {
+    redirect(isSender ? `/ask/${saved.invite.id}` : `/invite/${saved.invite.token}`);
+  }
   const isClaimedParticipant = access.role !== "anonymous";
 
   const normalizedStopRows = await db
@@ -185,7 +207,7 @@ export default async function PlanPage({ params }: PlanPageProps) {
     // F4: canceled → a quiet called-off state. No planner, no widgets, no edits.
     if (canceled) {
       return (
-        <main className="mx-auto max-w-lg px-4 py-10">
+        <main className="mx-auto w-full max-w-lg px-4 py-10">
           <div className="mb-6 text-center">
             <div className="mb-2 text-5xl">💔</div>
             <h1 className="text-3xl font-black text-[#3a2530]">This one&apos;s been called off</h1>
@@ -198,16 +220,16 @@ export default async function PlanPage({ params }: PlanPageProps) {
               <PlanRow icon="📅" label="Date" value={plan.selectedDateLabel ?? "—"} />
               <PlanRow icon="🕰️" label="Time" value={plan.selectedTimeLabel ?? "—"} />
               <PlanRow icon="💌" label="Activities" value={activities.join(" + ") || "—"} />
-              <PlanRow icon="🍽️" label="Dinner" value={plan.selectedEntree ?? "—"} />
+              {plan.selectedEntree && <PlanRow icon="🍽️" label="Dinner" value={plan.selectedEntree} />}
             </dl>
           </div>
           <p className="text-center">
-            <a
-              href="/send"
+            <Link
+              href="/ask"
               className="inline-block rounded-full bg-[#ff7aaa] px-6 py-3 font-black text-white shadow-[0_8px_20px_rgba(255,122,170,0.32)] hover:brightness-105"
             >
               Plan a new one ✨
-            </a>
+            </Link>
           </p>
         </main>
       );
@@ -238,7 +260,7 @@ export default async function PlanPage({ params }: PlanPageProps) {
       if (mapUrl) void trackApiUsage("static-maps");
 
       return (
-        <main className="mx-auto max-w-lg px-4 py-10">
+        <main className="mx-auto w-full max-w-lg px-4 py-10">
           <div className="mb-6 text-center">
             <div className="mb-2 text-5xl">💞</div>
             <h1 className="text-3xl font-black text-[#3a2530]">
@@ -254,7 +276,7 @@ export default async function PlanPage({ params }: PlanPageProps) {
               <PlanRow icon="📅" label="Date" value={plan.selectedDateLabel ?? "—"} />
               <PlanRow icon="🕰️" label="Time" value={plan.selectedTimeLabel ?? "—"} />
               <PlanRow icon="💌" label="Activities" value={activities.join(" + ") || "—"} />
-              <PlanRow icon="🍽️" label="Dinner" value={plan.selectedEntree ?? "—"} />
+              {plan.selectedEntree && <PlanRow icon="🍽️" label="Dinner" value={plan.selectedEntree} />}
             </dl>
           </div>
 
@@ -355,14 +377,14 @@ export default async function PlanPage({ params }: PlanPageProps) {
   // no itinerary, no post-date widgets.
   if (canceled) {
     return (
-      <main className="mx-auto max-w-lg px-4 py-10">
+      <main className="mx-auto w-full max-w-lg px-4 py-10">
         <div className="rounded-[24px] border-2 border-[#ffd6e8] bg-white/90 p-8 text-center shadow-sm">
           <div className="mb-2 text-5xl">💔</div>
           <h1 className="text-3xl font-black text-[#3a2530]">
             This one&apos;s been called off
           </h1>
           <p className="mt-2 text-[#8a6a78]">
-            Tonight&apos;s plan was called off — more soon 💌
+            The plan was called off. More soon 💌
           </p>
         </div>
       </main>
@@ -406,18 +428,21 @@ export default async function PlanPage({ params }: PlanPageProps) {
     }),
   ];
 
-  let senderName = "someone special";
-  try {
-    const clerk = await clerkClient();
-    const sender = await clerk.users.getUser(plan.senderId);
-    senderName =
-      sender.firstName ??
-      sender.emailAddresses[0]?.emailAddress?.split("@")[0] ??
-      "someone special";
-  } catch {}
+  // On an ask they said what to call them. Otherwise their account knows.
+  let senderName = saved?.ask.fromName ?? "someone special";
+  if (!saved) {
+    try {
+      const clerk = await clerkClient();
+      const sender = await clerk.users.getUser(plan.senderId);
+      senderName =
+        sender.firstName ??
+        sender.emailAddresses[0]?.emailAddress?.split("@")[0] ??
+        "someone special";
+    } catch {}
+  }
 
   return (
-    <main className="mx-auto max-w-lg px-4 py-10">
+    <main className="mx-auto w-full max-w-lg px-4 py-10">
       <div className="mb-6 text-center">
         <div className="mb-2 text-5xl">🗓️</div>
         <h1 className="text-3xl font-black text-[#3a2530]">
@@ -433,7 +458,7 @@ export default async function PlanPage({ params }: PlanPageProps) {
           <PlanRow icon="📅" label="Date" value={plan.selectedDateLabel ?? "—"} />
           <PlanRow icon="🕰️" label="Time" value={plan.selectedTimeLabel ?? "—"} />
           <PlanRow icon="💌" label="Activities" value={activities.join(" + ") || "—"} />
-          <PlanRow icon="🍽️" label="Dinner" value={plan.selectedEntree ?? "—"} />
+          {plan.selectedEntree && <PlanRow icon="🍽️" label="Dinner" value={plan.selectedEntree} />}
         </dl>
         <div className="mt-4 flex gap-2 text-xs text-[#c0a0b0]">
           <span>Planned by {senderName}</span>
@@ -443,6 +468,21 @@ export default async function PlanPage({ params }: PlanPageProps) {
       <ItinerarySection itinerary={itinerary} />
 
       {!dateOver && <RouteNavLinks stops={navStops} legModes={legModes} />}
+
+      {!userId && dateOver && (
+        <div className="mt-8 rounded-[24px] border-2 border-[#ffd6e8] bg-white/90 p-6 text-center">
+          <h2 className="text-lg font-black text-[#3a2530]">Want to keep this one?</h2>
+          <p className="mt-1 text-[#8a6a78]">
+            Sign in to add your photos, say how it went, and look back on it whenever you like.
+          </p>
+          <Link
+            href={`/login?returnTo=/plan/${id}`}
+            className="mt-4 inline-block rounded-full bg-[#c22f6c] px-6 py-3 font-black text-white transition hover:brightness-105"
+          >
+            Sign in to keep it
+          </Link>
+        </div>
+      )}
 
       {userId && isClaimedParticipant && dateOver && (
         <div className="mt-8">
@@ -480,7 +520,7 @@ function ItinerarySection({ itinerary }: { itinerary: ItineraryJson | null }) {
     <>
       {itinerary.timeline && itinerary.timeline.length > 0 && (
         <div className="mb-6">
-          <h2 className="mb-3 text-lg font-black text-[#3a2530]">Tonight&apos;s lineup</h2>
+          <h2 className="mb-3 text-lg font-black text-[#3a2530]">The lineup</h2>
           <div className="grid gap-3">
             {itinerary.timeline.map((entry, i) => (
               <div
@@ -502,7 +542,7 @@ function ItinerarySection({ itinerary }: { itinerary: ItineraryJson | null }) {
       )}
       {itinerary.tips && itinerary.tips.length > 0 && (
         <div className="mb-6 rounded-[24px] border-2 border-[#ffd6e8] bg-[#fff7fb] p-5">
-          <h2 className="mb-2 font-black text-[#3a2530]">Tips for tonight ✨</h2>
+          <h2 className="mb-2 font-black text-[#3a2530]">Tips for the day ✨</h2>
           <ul className="grid gap-1.5">
             {itinerary.tips.map((tip, i) => (
               <li key={i} className="flex gap-2 text-sm text-[#8a6a78]">

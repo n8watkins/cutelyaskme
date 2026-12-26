@@ -1,5 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { forgetOldAreas } from "@/lib/asks";
+import { databaseErrorSummary, logError } from "@/lib/log";
 import { deliverPendingNotificationJobs } from "@/lib/notification-delivery";
 
 const RECONCILIATION_BATCH_SIZE = 20;
@@ -44,6 +46,16 @@ export async function GET(request: NextRequest) {
       summary.sent + summary.failed + summary.exhausted + summary.canceled;
     if (processed < RECONCILIATION_BATCH_SIZE) break;
   }
+
+  // This also runs once a day by itself, so it does the tidying up as well.
+  await forgetOldAreas(new Date()).catch((error) => {
+    logError({
+      event: "old_areas_kept",
+      reason: "database_error",
+      route: "/api/notifications/process",
+      error: databaseErrorSummary(error),
+    });
+  });
 
   return NextResponse.json({
     processed: sent + failed + exhausted + canceled,

@@ -1,0 +1,63 @@
+{
+  "activities": [
+    "arcade",
+    "ask",
+    "blanket-fort",
+    "boba",
+    "bookstore",
+    "bowling",
+    "christmas-lights",
+    "christmas-market",
+    "coffee",
+    "comedy",
+    "countdown",
+    "drinks",
+    "fireworks",
+    "gingerbread",
+    "hike",
+    "hot-chocolate",
+    "ice-cream",
+    "ice-skating",
+    "karaoke",
+    "live-music",
+    "mini-golf",
+    "movie",
+    "museum",
+    "photo-booth",
+    "pick-a-tree",
+    "picnic",
+    "pottery",
+    "ramen",
+    "roller-skating",
+    "stargazing",
+    "sunset",
+    "taco-truck",
+    "yes"
+  ],
+  "looks": {
+    "matcha": [
+      "ask"
+    ],
+    "arcade": [
+      "ask"
+    ],
+    "beach": [
+      "ask"
+    ],
+    "christmas": [
+      "ask"
+    ],
+    "newyear": [
+      "ask"
+    ],
+    "valentines": [
+      "ask"
+    ],
+    "halloween": [
+      "ask"
+    ],
+    "thanksgiving": [
+      "ask"
+    ]
+  }
+}

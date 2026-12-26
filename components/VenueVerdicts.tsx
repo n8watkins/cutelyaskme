@@ -56,7 +56,7 @@ export function VenueVerdicts({
         Rate each spot — your favorites come back as suggestions next time.
       </p>
 
-      <div className="grid gap-2">
+      <div className="grid grid-cols-1 gap-2">
         {stops.map((stop) => {
           const current = verdicts[stop.venue.id] ?? "neutral";
           const busy = pending[stop.venue.id] ?? false;

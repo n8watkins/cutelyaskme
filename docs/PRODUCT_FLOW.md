@@ -3,6 +3,9 @@
 How cutelyask.me works end-to-end, and the product decisions behind it.
 Mobile-first; eventually a native app, so choices favor that runway.
 
+> This is the earlier planner, for invites made at `/send`. A new ask, at `/ask`,
+> follows [ask-flow.md](ask-flow.md). What happens after the date is the same for both.
+
 ---
 
 ## Cast

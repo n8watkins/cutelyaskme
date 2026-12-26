@@ -1,5 +1,9 @@
 import { text, integer, real, sqliteTable, unique, check } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
+import type { Area } from "../areas";
+import type { Answer, AskerHalf, LeftOut, Plan, TimeKey } from "../flow/types";
+import type { DateMode } from "../flow/views";
+import type { LookId } from "../looks";
 
 // A user's saved places (Home, partner's place, etc.) for quick reuse.
 export const savedAddresses = sqliteTable("saved_addresses", {
@@ -35,6 +39,39 @@ export const invites = sqliteTable("invites", {
     .notNull()
     .default(sql`(datetime('now'))`),
 });
+
+// One row per ask in the new flow (docs/ask-flow.md), next to its invite. An
+// invite without one is an old one and keeps the old planner.
+export const asks = sqliteTable(
+  "asks",
+  {
+    inviteId: text("invite_id")
+      .primaryKey()
+      .references(() => invites.id, { onDelete: "cascade" }),
+    fromName: text("from_name").notNull(),
+    look: text("look").$type<LookId>().notNull(),
+    times: text("times", { mode: "json" }).$type<TimeKey[]>().notNull(),
+    // IANA zone every time in this row is read in.
+    timezone: text("timezone").notNull(),
+    // The area in it is where the asked person is coming from. That never leaves
+    // the server, and it is gone once the date is set.
+    answer: text("answer", { mode: "json" }).$type<Omit<Answer, "area"> & { area?: Area }>(),
+    answeredAt: text("answered_at"),
+    // Their user id, when they were signed in.
+    answeredBy: text("answered_by"),
+    declinedAt: text("declined_at"),
+    declineNote: text("decline_note"),
+    half: text("half", { mode: "json" }).$type<AskerHalf>(),
+    plans: text("plans", { mode: "json" }).$type<{ plans: Plan[]; leftOut: LeftOut[] }>(),
+    plannedAt: text("planned_at"),
+    // The one that became the date, as the asker changed it, and what the asked
+    // person gets to see of it.
+    chosen: text("chosen", { mode: "json" }).$type<{ plan: Plan; mode: DateMode }>(),
+  },
+  (table) => [
+    check("asks_one_reply_check", sql`${table.answeredAt} IS NULL OR ${table.declinedAt} IS NULL`),
+  ],
+);
 
 export const datePlans = sqliteTable("date_plans", {
   id: text("id").primaryKey(),
@@ -276,7 +313,14 @@ export const notificationJobs = sqliteTable(
     // retries cannot resend successfully delivered sibling subscriptions.
     targetId: text("target_id").notNull(),
     kind: text("kind", {
-      enum: ["invite_created", "sender_plan_completed", "plan_ready", "date_canceled"],
+      enum: [
+        "invite_created",
+        "sender_plan_completed",
+        "plan_ready",
+        "date_canceled",
+        "ask_answered",
+        "ask_declined",
+      ],
     }).notNull(),
     status: text("status", {
       enum: ["pending", "processing", "sent", "failed", "exhausted", "canceled"],

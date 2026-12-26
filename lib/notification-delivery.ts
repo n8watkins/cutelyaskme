@@ -1,8 +1,10 @@
 import { clerkClient } from "@clerk/nextjs/server";
 import { eq } from "drizzle-orm";
 import { getDbClient, db } from "@/lib/db";
-import { datePlans, invites, planStops } from "@/lib/db/schema";
+import { asks, datePlans, invites, planStops } from "@/lib/db/schema";
 import {
+  sendAskAnsweredEmail,
+  sendAskDeclinedEmail,
   sendDateCanceledEmail,
   sendInviteEmail,
   sendPlanNotificationEmail,
@@ -15,6 +17,7 @@ import {
   markNotificationCanceled,
   markNotificationFailed,
   markNotificationSent,
+  type InviteNotificationKind,
   type PlanNotificationKind,
   type ClaimedNotificationJob,
 } from "@/lib/notification-outbox";
@@ -62,6 +65,14 @@ async function senderDisplayName(senderId: string): Promise<string> {
   }
 }
 
+async function senderEmailAddress(senderId: string): Promise<string> {
+  const clerk = await clerkClient();
+  const sender = await clerk.users.getUser(senderId);
+  const email = sender.emailAddresses[0]?.emailAddress;
+  if (!email) throw new Error("sender_email_missing");
+  return email;
+}
+
 export async function deliverPlanNotificationJobs(
   planId: string,
   kind: PlanNotificationKind,
@@ -73,12 +84,9 @@ export async function deliverPlanNotificationJobs(
 
 export async function deliverInviteNotificationJobs(
   inviteId: string,
+  kind: InviteNotificationKind,
 ): Promise<NotificationDeliverySummary> {
-  const jobs = await claimInviteNotificationJobs(
-    getDbClient(),
-    inviteId,
-    "invite_created",
-  );
+  const jobs = await claimInviteNotificationJobs(getDbClient(), inviteId, kind);
   return deliverClaimedNotificationJobs(jobs);
 }
 
@@ -108,8 +116,17 @@ async function deliverClaimedNotificationJobs(
       const [invite] = inviteId
         ? await db.select().from(invites).where(eq(invites.id, inviteId)).limit(1)
         : [];
+      const [ask] = inviteId
+        ? await db
+            .select({ fromName: asks.fromName, declineNote: asks.declineNote })
+            .from(asks)
+            .where(eq(asks.inviteId, inviteId))
+            .limit(1)
+        : [];
       const senderId = invite?.senderId ?? plan?.senderId;
-      const senderName = senderId ? await senderDisplayName(senderId) : "Someone special";
+      // On an ask they said what to call them, and that is the name the other person knows.
+      const senderName =
+        ask?.fromName ?? (senderId ? await senderDisplayName(senderId) : "Someone special");
 
       if (job.kind === "invite_created") {
         if (!invite) throw new Error("invite_missing");
@@ -126,15 +143,30 @@ async function deliverClaimedNotificationJobs(
         continue;
       }
 
+      if (job.kind === "ask_answered" || job.kind === "ask_declined") {
+        if (!invite) throw new Error("invite_missing");
+        const askerEmail = await senderEmailAddress(invite.senderId);
+        const askedName = invite.recipientName;
+        if (job.kind === "ask_answered") {
+          await sendAskAnsweredEmail({ askerEmail, askedName, askId: invite.id, deliveryKey: job.id });
+        } else {
+          await sendAskDeclinedEmail({
+            askerEmail,
+            askedName,
+            note: ask?.declineNote ?? "",
+            deliveryKey: job.id,
+          });
+        }
+        await markNotificationSent(client, job.id);
+        sent += 1;
+        continue;
+      }
+
       if (!plan) throw new Error("plan_missing");
       if (job.kind === "sender_plan_completed") {
         if (!invite) throw new Error("invite_missing");
-        const clerk = await clerkClient();
-        const sender = await clerk.users.getUser(plan.senderId);
-        const senderEmail = sender.emailAddresses[0]?.emailAddress;
-        if (!senderEmail) throw new Error("sender_email_missing");
         await sendPlanNotificationEmail({
-          senderEmail,
+          senderEmail: await senderEmailAddress(plan.senderId),
           recipientName: invite.recipientName,
           selectedDateLabel: plan.selectedDateLabel,
           planId: plan.id,
@@ -157,14 +189,18 @@ async function deliverClaimedNotificationJobs(
           canceled += 1;
           continue;
         }
+        // Whoever got an ask has one page for all of it, and that is the link.
+        const url = ask && invite ? `/invite/${invite.token}` : `/plan/${plan.id}`;
         const pushResult = await sendPushToSubscription(
             job.targetId,
             plan.recipientId,
             job.kind === "date_canceled"
               ? {
                   title: "A little change of plans 💌",
-                  body: "Tonight's plan was called off - more soon 💌",
-                  url: `/plan/${plan.id}`,
+                  body: ask
+                    ? `${senderName} had to call off your date.`
+                    : "Tonight's plan was called off - more soon 💌",
+                  url,
                   tag: job.id,
                 }
               : {
@@ -176,7 +212,7 @@ async function deliverClaimedNotificationJobs(
                     plan.notificationMode === "share"
                       ? `${senderName} locked in the spots for your date - tap to see the plan.`
                       : `${senderName} has a date all planned for you ✨`,
-                  url: `/plan/${plan.id}`,
+                  url,
                   tag: job.id,
                 },
         );
@@ -190,6 +226,12 @@ async function deliverClaimedNotificationJobs(
         }
       } else {
         if (!invite) throw new Error("invite_missing");
+        // The asker sent the link by hand, so there is nobody to write to.
+        if (!invite.recipientEmail) {
+          await markNotificationCanceled(client, job.id, "recipient_email_missing");
+          canceled += 1;
+          continue;
+        }
         if (job.kind === "date_canceled") {
           await sendDateCanceledEmail({
             recipientEmail: invite.recipientEmail,

@@ -20,6 +20,42 @@ export type VenueDetails = {
   reviews: { rating: number; text: string; author: string; date: string }[];
 };
 
+type GooglePeriodPoint = { day: number; hour: number; minute: number };
+/** One stretch of opening hours as Google sends it. Days: 0=Sun. No close = always open. */
+export type GooglePeriod = { open: GooglePeriodPoint; close?: GooglePeriodPoint };
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+/** Google periods (day 0=Sun, hour/minute ints) → our OpenSlot (day 0=Mon, "HHMM"). */
+export function toOpenSlots(periods: GooglePeriod[]): OpenSlot[] {
+  // Always-open venues are one close-less period — without this expansion
+  // they'd map to hours: [] and render as "Closed", the opposite of reality.
+  if (periods.length === 1 && !periods[0].close) {
+    return Array.from({ length: 7 }, (_, day) => ({
+      day,
+      start: "0000",
+      end: "2400",
+      is_overnight: false,
+    }));
+  }
+  return periods.flatMap(({ open, close }) => {
+    if (!close) return [];
+    const day = (open.day + 6) % 7;
+    const start = `${pad(open.hour)}${pad(open.minute)}`;
+    const end = `${pad(close.hour)}${pad(close.minute)}`;
+    // How many midnights it's open for.
+    const nights = (close.day - open.day + 7) % 7 || (end <= start ? 7 : 0);
+    if (nights === 0 || (nights === 1 && end <= start)) return [{ day, start, end, is_overnight: nights > 0 }];
+    // Open for longer than a day, so every day of it gets its own hours.
+    return Array.from({ length: nights + 1 }, (_, i) => ({
+      day: (day + i) % 7,
+      start: i === 0 ? start : "0000",
+      end: i === nights ? end : "2400",
+      is_overnight: false,
+    })).filter((slot) => slot.start !== slot.end);
+  });
+}
+
 /** "2026-06-20" → day index (0=Mon). */
 export function dayIndexFromDate(dateStr: string): number | null {
   const d = new Date(`${dateStr}T12:00:00`);
@@ -43,6 +79,24 @@ export function daySlots(slots: OpenSlot[], day: number): { start: number; end: 
       return { start, end };
     })
     .sort((a, b) => a.start - b.start);
+}
+
+/**
+ * When a place is open around one day, in minutes after that day's midnight. A
+ * late night runs on past 1440, and a place that never closes is one long stretch.
+ */
+export function openAround(slots: OpenSlot[], day: number): { start: number; end: number }[] {
+  const stretches: { start: number; end: number }[] = [];
+  for (const shift of [-1, 0, 1]) {
+    for (const slot of daySlots(slots, (day + shift + 7) % 7)) {
+      const start = slot.start + shift * 1440;
+      const end = slot.end + shift * 1440;
+      const last = stretches.at(-1);
+      if (last && start <= last.end) last.end = Math.max(last.end, end);
+      else stretches.push({ start, end });
+    }
+  }
+  return stretches.filter(({ start, end }) => end > 0 && start < 1440);
 }
 
 /** "5:00 PM – 11:00 PM, …" for a day, or "Closed". */

@@ -24,7 +24,8 @@ export type ApiLimit = {
 };
 
 export const API_LIMITS = [
-  { service: "places-search", label: "Places text search", shortLabel: "Search", monthlyCap: 5000, dailyBudget: 150 },
+  // 1,000 and not 5,000 because we ask for ratings and prices. 150 a day goes past it: see COSTS.md.
+  { service: "places-search", label: "Places text search", shortLabel: "Search", monthlyCap: 1000, dailyBudget: 150 },
   { service: "places-details", label: "Places details", shortLabel: "Details", monthlyCap: 1000, dailyBudget: 30 },
   { service: "places-photos", label: "Places photos", shortLabel: "Photos", monthlyCap: 1000, dailyBudget: 30 },
   { service: "places-autocomplete", label: "Location autocomplete", shortLabel: "Auto", monthlyCap: 10000, dailyBudget: 300 },

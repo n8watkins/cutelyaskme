@@ -77,6 +77,12 @@ const DURATION_OPTIONS = [
   { label: "3h", value: 180 },
 ];
 
+/** Some ideas take a length of their own, like a movie. It's then one of the choices. */
+function durationOptions(minutes: number) {
+  if (DURATION_OPTIONS.some(({ value }) => value === minutes)) return DURATION_OPTIONS;
+  return [...DURATION_OPTIONS, { label: formatDuration(minutes), value: minutes }].sort((a, b) => a.value - b.value);
+}
+
 const ENTREE_KEY = ENTREE_STOP_KEY;
 const PAGE_SIZE = 5;
 
@@ -1856,7 +1862,7 @@ function StopCard({
       <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1.5">
         <span className="text-xs font-black text-[#c0a0b0]">⏱ Time</span>
         <div className="flex flex-wrap gap-1">
-          {DURATION_OPTIONS.map((opt) => (
+          {durationOptions(duration).map((opt) => (
             <button
               key={opt.value}
               type="button"

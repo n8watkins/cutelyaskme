@@ -3,11 +3,15 @@ import { db } from "@/lib/db";
 import { invites, datePlans, dateRatings, venueVerdicts, planStops } from "@/lib/db/schema";
 import { and, eq, ne, or, inArray, desc, sql } from "drizzle-orm";
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { AskList } from "@/components/AskList";
 import { CopyLinkButton } from "@/components/CopyLinkButton";
 import { EnableNotifications } from "@/components/EnableNotifications";
 import { HistoryMap, type HistoryPoint } from "@/components/HistoryMap";
 import { DateReviewModal } from "@/components/DateReviewModal";
 import type { VerdictStop } from "@/components/VenueVerdicts";
+import { listAsks } from "@/lib/asks";
+import { picturePath } from "@/lib/pictures";
 import { pickReviewPromptPlan, reviewPromptTitle } from "@/lib/review-prompt";
 import { ACTIVITY_ICONS, type Venue } from "@/lib/venues";
 import { classifyPlanDate } from "@/lib/plan-time";
@@ -26,7 +30,8 @@ export default async function DashboardPage() {
   const me = await currentUser();
   const myEmail = me?.emailAddresses?.[0]?.emailAddress?.toLowerCase() ?? null;
 
-  const [sentInvites, myPlans] = await Promise.all([
+  const [asks, allInvites, myPlans] = await Promise.all([
+    listAsks(userId),
     db
       .select()
       .from(invites)
@@ -40,6 +45,14 @@ export default async function DashboardPage() {
       )
       .orderBy(desc(datePlans.completedAt)),
   ]);
+
+  // Once an ask is a date, it's in the list of dates below.
+  const openAsks = asks.filter((ask) => ask.state !== "set" && ask.state !== "off");
+  const myTurn = openAsks.filter((ask) => ask.mine && ask.state === "yes");
+  const otherAsks = openAsks.filter((ask) => !myTurn.includes(ask));
+  // From before asks. Those keep the list and the planner they started with.
+  const askIds = new Set(asks.map((ask) => ask.id));
+  const sentInvites = allInvites.filter((invite) => !askIds.has(invite.id));
 
   const completedPlans = myPlans.filter((p) => p.completedAt !== null);
   const normalizedStops = myPlans.length
@@ -69,7 +82,9 @@ export default async function DashboardPage() {
       )
       .map((plan) => plan.id),
   );
-  const plansWithVisibleDetails = completedPlans.filter(
+  // Only for the map and the stats: a date that was called off isn't one of them.
+  const keptPlans = completedPlans.filter((plan) => !plan.canceledAt);
+  const plansWithVisibleDetails = keptPlans.filter(
     (plan) => !hiddenSurprisePlanIds.has(plan.id),
   );
   const upcomingPlans = completedPlans.filter(
@@ -103,7 +118,15 @@ export default async function DashboardPage() {
         .from(invites)
         .where(inArray(invites.id, inviteIds))
     : [];
-  const inviteRecipientName = Object.fromEntries(planInvites.map((i) => [i.id, i.recipientName]));
+  /** The other one's name, whichever side of the date this is. */
+  const otherName = new Map([
+    ...planInvites.map((invite): [string, string] => [invite.id, invite.recipientName]),
+    ...asks.filter((ask) => !ask.mine).map((ask): [string, string] => [ask.id, ask.from]),
+  ]);
+  const nameFor = (plan: { inviteId: string | null; senderId: string }) =>
+    plan.inviteId && (plan.senderId === userId || askIds.has(plan.inviteId))
+      ? (otherName.get(plan.inviteId) ?? null)
+      : null;
 
   // Dates I've been invited to — matched by the email the sender used.
   const invitedToMe = myEmail
@@ -166,7 +189,7 @@ export default async function DashboardPage() {
   // "Our map" — every venue from your plans that has coordinates.
   const mapPoints: HistoryPoint[] = [];
   for (const plan of myPlans) {
-    if (hiddenSurprisePlanIds.has(plan.id)) continue;
+    if (plan.canceledAt || hiddenSurprisePlanIds.has(plan.id)) continue;
     const entries = (stopsByPlan.get(plan.id) ?? []).flatMap((stop) => {
       const venue = parseJson<Venue | null>(stop.venue, null);
       return venue ? [{ activity: stop.activity, venue }] : [];
@@ -201,7 +224,7 @@ export default async function DashboardPage() {
     }
     return best;
   }
-  const totalDates = completedPlans.length;
+  const totalDates = keptPlans.length;
   const favCuisine = mode(
     plansWithVisibleDetails
       .map((p) => p.selectedEntree)
@@ -215,10 +238,13 @@ export default async function DashboardPage() {
   }
   const favActivity = mode(allActivities);
 
+  const nothingYet =
+    asks.length === 0 && sentInvites.length === 0 && invitedToMe.length === 0 && completedPlans.length === 0;
+
   // F5 order: act on what's next (review prompt, next date, invites) →
   // browse history (map + stats, past dates, your places).
   return (
-    <main className="mx-auto max-w-lg px-4 py-10">
+    <main className="mx-auto w-full max-w-lg px-4 py-10">
       {reviewPlan && (
         <DateReviewModal
           planId={reviewPlan.id}
@@ -227,7 +253,7 @@ export default async function DashboardPage() {
         />
       )}
 
-      <div className="mb-8 flex items-center justify-between gap-3">
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
         <h1 className="whitespace-nowrap text-2xl font-black text-[#3a2530] sm:text-3xl">
           Your dates 💌
         </h1>
@@ -241,10 +267,10 @@ export default async function DashboardPage() {
             ⚙️
           </Link>
           <Link
-            href="/send"
-            className="whitespace-nowrap rounded-full bg-[#ff7aaa] px-4 py-2.5 text-sm font-black text-white shadow-[0_8px_20px_rgba(255,122,170,0.32)] hover:brightness-105 sm:px-5"
+            href="/ask"
+            className="whitespace-nowrap rounded-full bg-[#c22f6c] px-4 py-2.5 text-sm font-black text-white shadow-[0_8px_20px_rgba(194,47,108,0.28)] hover:brightness-105 sm:px-5"
           >
-            + New invite
+            + New ask
           </Link>
         </div>
       </div>
@@ -253,17 +279,37 @@ export default async function DashboardPage() {
         <EnableNotifications />
       </div>
 
+      {nothingYet && (
+        <section className="rounded-[28px] border-2 border-[#ffd6e8] bg-white px-6 pb-8 pt-5 text-center">
+          {/* eslint-disable-next-line @next/next/no-img-element -- small files from our own site, no resizing service in between */}
+          <img src={picturePath("ask")!} alt="" width={220} height={220} className="mx-auto h-44 w-44" />
+          <h2 className="text-2xl font-black text-[#3a2530]">Who would you love to ask?</h2>
+          <p className="mx-auto mt-1 max-w-xs text-[#7a5a68]">
+            Make a card, send the link, and we find a time and a place that works for both of you.
+          </p>
+          <Link
+            href="/ask"
+            className="mt-5 inline-flex min-h-12 items-center rounded-full bg-[#c22f6c] px-7 font-black text-white hover:brightness-105"
+          >
+            Ask someone out
+          </Link>
+        </section>
+      )}
+
+      {myTurn.length > 0 && (
+        <section className="mb-8">
+          <Heading>Your turn</Heading>
+          <AskList asks={myTurn} turn />
+        </section>
+      )}
+
       {heroPlan && (
         <section className="mb-8">
-          <h2 className="mb-3 text-sm font-black uppercase tracking-widest text-[#c0a0b0]">
-            💘 Up next
-          </h2>
+          <Heading>💘 Up next</Heading>
           <HeroPlanCard
             plan={heroPlan}
             isSender={heroPlan.senderId === userId}
-            recipientName={
-              heroPlan.inviteId ? inviteRecipientName[heroPlan.inviteId] ?? null : null
-            }
+            name={nameFor(heroPlan)}
             detailsHidden={hiddenSurprisePlanIds.has(heroPlan.id)}
           />
         </section>
@@ -271,16 +317,14 @@ export default async function DashboardPage() {
 
       {laterPlans.length > 0 && (
         <section className="mb-8">
-          <h2 className="mb-3 text-sm font-black uppercase tracking-widest text-[#c0a0b0]">
-            Upcoming dates
-          </h2>
+          <Heading>Upcoming dates</Heading>
           <div className="grid gap-3">
             {laterPlans.map((plan) => (
               <PlanCard
                 key={plan.id}
                 plan={plan}
                 isSender={plan.senderId === userId}
-                recipientName={plan.inviteId ? inviteRecipientName[plan.inviteId] ?? null : null}
+                name={nameFor(plan)}
                 detailsHidden={hiddenSurprisePlanIds.has(plan.id)}
               />
             ))}
@@ -288,11 +332,16 @@ export default async function DashboardPage() {
         </section>
       )}
 
+      {otherAsks.length > 0 && (
+        <section className="mb-8">
+          <Heading>Your asks</Heading>
+          <AskList asks={otherAsks} />
+        </section>
+      )}
+
       {invitedToMe.length > 0 && (
         <section className="mb-8">
-          <h2 className="mb-3 text-sm font-black uppercase tracking-widest text-[#c0a0b0]">
-            Dates you&apos;re invited to
-          </h2>
+          <Heading>Dates you&apos;re invited to</Heading>
           <div className="grid gap-3">
             {invitedToMe.map((invite) => {
               const planId = myPlanByInvite[invite.id];
@@ -329,22 +378,18 @@ export default async function DashboardPage() {
         </section>
       )}
 
-      <section className="mb-8">
-        <h2 className="mb-3 text-sm font-black uppercase tracking-widest text-[#c0a0b0]">
-          Sent invites
-        </h2>
-        {!sentInvites.length ? (
-          <p className="text-sm text-[#c0a0b0]">No invites yet.</p>
-        ) : (
+      {sentInvites.length > 0 && (
+        <section className="mb-8">
+          <Heading>Sent invites</Heading>
           <div className="grid gap-3">
             {sentInvites.map((invite) => {
               const planId = planByInvite[invite.id];
               return (
                 <div
                   key={invite.id}
-                  className="flex items-center justify-between gap-3 rounded-[20px] border-2 border-[#ffd6e8] bg-white p-4"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] border-2 border-[#ffd6e8] bg-white p-4"
                 >
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1 basis-24">
                     <p className="font-black text-[#3a2530]">{invite.recipientName}</p>
                     <p className="truncate text-xs text-[#c0a0b0]">{invite.recipientEmail}</p>
                     {invite.location && (
@@ -376,17 +421,15 @@ export default async function DashboardPage() {
               );
             })}
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
       {(mapPoints.length > 0 || totalDates > 0) && (
         <section className="mb-8">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-black uppercase tracking-widest text-[#c0a0b0]">
-              💞 Your map + stats
-            </h2>
+          <div className="flex items-baseline justify-between">
+            <Heading>💞 Your map + stats</Heading>
             {mapPoints.length > 0 && (
-              <span className="text-xs font-black text-[#c0a0b0]">{mapPoints.length} spots</span>
+              <span className="text-xs font-black text-[#8a6a78]">{mapPoints.length} spots</span>
             )}
           </div>
           {mapPoints.length > 0 && (
@@ -413,32 +456,26 @@ export default async function DashboardPage() {
         </section>
       )}
 
-      <section className="mb-8">
-        <h2 className="mb-3 text-sm font-black uppercase tracking-widest text-[#c0a0b0]">
-          Past dates
-        </h2>
-        {!pastPlans.length ? (
-          <p className="text-sm text-[#c0a0b0]">No past dates yet.</p>
-        ) : (
+      {pastPlans.length > 0 && (
+        <section className="mb-8">
+          <Heading>Past dates</Heading>
           <div className="grid gap-3">
             {pastPlans.map((plan) => (
               <PlanCard
                 key={plan.id}
                 plan={plan}
                 isSender={plan.senderId === userId}
-                recipientName={plan.inviteId ? inviteRecipientName[plan.inviteId] ?? null : null}
+                name={nameFor(plan)}
                 detailsHidden={hiddenSurprisePlanIds.has(plan.id)}
               />
             ))}
           </div>
-        )}
-      </section>
+        </section>
+      )}
 
       {myVerdicts.length > 0 && (
         <section>
-          <h2 className="mb-1 text-sm font-black uppercase tracking-widest text-[#c0a0b0]">
-            ⭐ Your places
-          </h2>
+          <Heading>⭐ Your places</Heading>
           <p className="mb-3 text-xs text-[#c0a0b0]">
             Loved spots come back as 💞 Reminisce suggestions when you plan your next date.
           </p>
@@ -470,6 +507,10 @@ export default async function DashboardPage() {
   );
 }
 
+function Heading({ children }: { children: ReactNode }) {
+  return <h2 className="mb-3 text-lg font-black text-[#3a2530]">{children}</h2>;
+}
+
 function Stat({ icon, value, label }: { icon: string; value: string | number; label: string }) {
   return (
     <div className="rounded-2xl border-2 border-[#ffd6e8] bg-white p-3 text-center">
@@ -491,12 +532,10 @@ type PlanCardPlan = {
   canceledAt: string | null;
 };
 
-function planCardCopy(plan: PlanCardPlan, isSender: boolean, recipientName: string | null) {
+function planCardCopy(plan: PlanCardPlan, isSender: boolean, name: string | null) {
   let activities: string[] = [];
   try { activities = JSON.parse(plan.selectedActivities) as string[]; } catch {}
-  const who = isSender
-    ? recipientName ? `Date with ${recipientName}` : "You planned this"
-    : "Planned for you";
+  const who = name ? `Date with ${name}` : isSender ? "You planned this" : "Planned for you";
   const when = [plan.selectedDateLabel, plan.selectedTimeLabel].filter(Boolean).join(" at ");
   return { activities, who, when };
 }
@@ -505,15 +544,15 @@ function planCardCopy(plan: PlanCardPlan, isSender: boolean, recipientName: stri
 function HeroPlanCard({
   plan,
   isSender,
-  recipientName,
+  name,
   detailsHidden,
 }: {
   plan: PlanCardPlan;
   isSender: boolean;
-  recipientName: string | null;
+  name: string | null;
   detailsHidden: boolean;
 }) {
-  const { activities, who, when } = planCardCopy(plan, isSender, recipientName);
+  const { activities, who, when } = planCardCopy(plan, isSender, name);
   return (
     <Link
       href={`/plan/${plan.id}`}
@@ -543,15 +582,15 @@ function HeroPlanCard({
 function PlanCard({
   plan,
   isSender,
-  recipientName,
+  name,
   detailsHidden,
 }: {
   plan: PlanCardPlan;
   isSender: boolean;
-  recipientName: string | null;
+  name: string | null;
   detailsHidden: boolean;
 }) {
-  const { activities, who, when } = planCardCopy(plan, isSender, recipientName);
+  const { activities, who, when } = planCardCopy(plan, isSender, name);
   const canceled = plan.canceledAt !== null;
 
   return (

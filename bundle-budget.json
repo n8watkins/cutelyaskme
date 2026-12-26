@@ -1,11 +1,13 @@
 {
-  "$comment": "Gzipped first-load JS budget per page in kB, checked by `npm run size` after a build. About 10% above the size when set (2026-11-02). `/` raised to 260 on 2026-11-10: the landing hero runs the real invite's No button (framer-motion), 238 kB then.",
+  "$comment": "Gzipped first-load JS budget per page in kB, checked by `npm run size` after a build. About 10% above the size when set (2026-11-02). `/` raised to 260 on 2026-11-10: the landing hero runs the real invite's No button (framer-motion), 238 kB then. The ask flow on 2026-12-26: `/ask/[id]` 245 (229 then: all ideas, areas and the plan editor), `/demo` 260 (244 then: both phones, the plan maker and its places), and `/invite/[recipient]` down to 240 (224 then), because the old planner is a separate download now (about 82 kB, only for invites from before).",
   "defaultKb": 210,
   "routes": {
     "/": 260,
+    "/ask/[id]": 245,
     "/concepts/island": 260,
     "/dashboard": 260,
-    "/invite/[recipient]": 285,
+    "/demo": 260,
+    "/invite/[recipient]": 240,
     "/plan/[id]": 230
   }
 }

@@ -45,11 +45,21 @@ export function errorSummary(err: unknown): string {
   return safeMessage(err);
 }
 
+/** The same for a failed query. Drizzle's own message repeats the query, and its cause says what went wrong. */
+export function databaseErrorSummary(err: unknown): string {
+  return errorSummary(err instanceof Error && err.cause ? err.cause : err);
+}
+
 /** A request's path without its query string, which can carry codes or state. */
 export function pathOf(url: string): string {
   try {
-    return new URL(url, "http://local").pathname;
+    return withoutKey(new URL(url, "http://local").pathname);
   } catch {
-    return url.split("?")[0] ?? "";
+    return withoutKey(url.split("?")[0] ?? "");
   }
+}
+
+/** An invite's link opens it for whoever has it, so what comes after /invite/ stays out of logs and reports. */
+export function withoutKey(path: string): string {
+  return path.replace(/(\/invite\/)[^/?#]+/g, "$1[token]");
 }

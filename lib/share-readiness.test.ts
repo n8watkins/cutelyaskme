@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { entreeOptions } from "./food-options";
 import {
   formatStopList,
   missingVenuesMessage,
@@ -24,6 +25,15 @@ describe("stopsMissingVenues", () => {
         { label: "Surprise ending", activity: "Surprise ending", hasVenue: false },
       ]),
     ).toEqual([]);
+  });
+
+  it("lets two people stay in without picking a place", () => {
+    const stop = (activity: string) => ({ label: activity, activity, hasVenue: false });
+    expect(stopsMissingVenues([stop("Cook together"), stop("Movie night in"), stop("Pottery")])).toEqual(["Pottery"]);
+  });
+
+  it("asks for a place for every meal, even one that's also the name of an idea", () => {
+    for (const cuisine of entreeOptions) expect(stopNeedsVenue(cuisine), cuisine).toBe(true);
   });
 
   it("is empty when every stop has a place", () => {

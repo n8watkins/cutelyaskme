@@ -106,3 +106,15 @@ export async function reserveServiceBudget(
 
   return result.rowsAffected === input.limits.length ? { allowed: true } : { allowed: false };
 }
+
+/** Takes one off again everywhere it was counted, for something that didn't happen after all. */
+export async function returnServiceBudget(
+  client: Client,
+  input: { service: string; windowStart: number; subjectIds: string[] },
+): Promise<void> {
+  await client.execute({
+    sql: `UPDATE service_budgets SET count = count - 1
+      WHERE count > 0 AND key IN (${input.subjectIds.map(() => "?").join(", ")})`,
+    args: input.subjectIds.map((subjectId) => budgetKey(input.service, subjectId, input.windowStart)),
+  });
+}

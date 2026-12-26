@@ -1,11 +1,34 @@
 import type { Client } from "@libsql/client";
 import { getDbClient } from "./db";
+import { authorizePlanViewer, type PlanAccessRecord, type PlanViewer } from "./plan-access";
+import { hasVerifiedEmailAddress } from "./user-email";
 
 export type PlanClaimResult = {
   claimed: boolean;
   recipientId: string | null;
   capabilityVersion: number;
 };
+
+type Claimant = PlanViewer & {
+  userId: string;
+  emailAddresses: Parameters<typeof hasVerifiedEmailAddress>[0];
+};
+
+/**
+ * Whether someone who is signed in may make a plan theirs. An invite sent to an
+ * address belongs to whoever has proved that address is theirs. The link to an ask
+ * is passed on by hand, so it has no address. There it takes the cookie that
+ * opening the finished link leaves behind (/api/invites/redeem).
+ */
+export function mayClaimPlan(
+  plan: PlanAccessRecord,
+  invitedEmail: string,
+  claimant: Claimant,
+): boolean {
+  if (plan.recipientId !== null || claimant.userId === plan.senderId) return false;
+  if (invitedEmail) return hasVerifiedEmailAddress(claimant.emailAddresses, invitedEmail);
+  return authorizePlanViewer(plan, claimant).allowed;
+}
 
 /**
  * Atomically binds an unclaimed plan to one recipient and rotates every

@@ -6,8 +6,12 @@ const state = vi.hoisted(() => ({
 }));
 
 const mocks = vi.hoisted(() => ({
+  sendAskAnsweredEmail: vi.fn(),
+  sendAskDeclinedEmail: vi.fn(),
+  sendDateCanceledEmail: vi.fn(),
   sendSpotReadyEmail: vi.fn(),
   sendPushToSubscription: vi.fn(),
+  markCanceled: vi.fn(),
   markFailed: vi.fn(),
   markSent: vi.fn(),
   schedule: vi.fn(),
@@ -39,7 +43,9 @@ vi.mock("@/lib/db", () => ({
 }));
 
 vi.mock("@/lib/email", () => ({
-  sendDateCanceledEmail: vi.fn(),
+  sendAskAnsweredEmail: mocks.sendAskAnsweredEmail,
+  sendAskDeclinedEmail: mocks.sendAskDeclinedEmail,
+  sendDateCanceledEmail: mocks.sendDateCanceledEmail,
   sendInviteEmail: vi.fn(),
   sendPlanNotificationEmail: vi.fn(),
   sendSpotReadyEmail: mocks.sendSpotReadyEmail,
@@ -49,7 +55,7 @@ vi.mock("@/lib/notification-outbox", () => ({
   claimNotificationJobs: async () => state.jobs,
   claimInviteNotificationJobs: vi.fn(),
   claimPlanNotificationJobs: vi.fn(),
-  markNotificationCanceled: vi.fn(),
+  markNotificationCanceled: mocks.markCanceled,
   markNotificationFailed: mocks.markFailed,
   markNotificationSent: mocks.markSent,
 }));
@@ -147,6 +153,28 @@ describe("notification delivery policy", () => {
     expect(mocks.markSent).toHaveBeenCalledWith({}, "push-job");
   });
 
+  it("calls the asker what the card called them, not what their account does", async () => {
+    state.jobs = [{
+      id: "push-job",
+      planId: "plan-1",
+      inviteId: null,
+      channel: "push",
+      targetId: "subscription-1",
+      kind: "plan_ready",
+      attempts: 1,
+    }];
+    state.selections = [[plan("recipient-1")], [invite], [{ fromName: "Alex" }]];
+    mocks.sendPushToSubscription.mockResolvedValue("sent");
+
+    await deliverPendingNotificationJobs();
+
+    expect(mocks.sendPushToSubscription).toHaveBeenCalledWith(
+      "subscription-1",
+      "recipient-1",
+      expect.objectContaining({ body: expect.stringMatching(/^Alex has a date/) }),
+    );
+  });
+
   it("schedules a durable wake-up at the outbox retry time", async () => {
     state.jobs = [{
       id: "failed-push-job",
@@ -180,6 +208,79 @@ describe("notification delivery policy", () => {
       reason: "retry",
       delaySeconds: 240,
     });
+  });
+
+  it("tells the asker about an answer, without a plan to go with it", async () => {
+    state.jobs = [{
+      id: "answered-job",
+      planId: null,
+      inviteId: "invite-1",
+      channel: "email",
+      targetId: "email",
+      kind: "ask_answered",
+      attempts: 1,
+    }];
+    state.selections = [[invite]];
+
+    await expect(deliverPendingNotificationJobs()).resolves.toMatchObject({ sent: 1, failed: 0 });
+
+    expect(mocks.sendAskAnsweredEmail).toHaveBeenCalledWith({
+      askerEmail: "sender@example.test",
+      askedName: "Recipient",
+      askId: "invite-1",
+      deliveryKey: "answered-job",
+    });
+    expect(mocks.markSent).toHaveBeenCalledWith({}, "answered-job");
+  });
+
+  it("passes on what came with a no", async () => {
+    state.jobs = [{
+      id: "declined-job",
+      planId: null,
+      inviteId: "invite-1",
+      channel: "email",
+      targetId: "email",
+      kind: "ask_declined",
+      attempts: 1,
+    }];
+    state.selections = [[invite], [{ declineNote: "Not right now." }]];
+
+    await expect(deliverPendingNotificationJobs()).resolves.toMatchObject({ sent: 1, failed: 0 });
+
+    expect(mocks.sendAskDeclinedEmail).toHaveBeenCalledWith({
+      askerEmail: "sender@example.test",
+      askedName: "Recipient",
+      note: "Not right now.",
+      deliveryKey: "declined-job",
+    });
+  });
+
+  it("skips emails about a plan when the link was sent by hand", async () => {
+    const job = (id: string, kind: string) => ({
+      id,
+      planId: "plan-1",
+      inviteId: null,
+      channel: "email",
+      targetId: "email",
+      kind,
+      attempts: 1,
+    });
+    const saved = [[plan(null)], [{ ...invite, recipientEmail: "" }], [{ fromName: "Alex" }]];
+    state.jobs = [job("ready-job", "plan_ready"), job("canceled-job", "date_canceled")];
+    state.selections = [...saved, ...saved];
+
+    await expect(deliverPendingNotificationJobs()).resolves.toEqual({
+      sent: 0,
+      failed: 0,
+      exhausted: 0,
+      canceled: 2,
+    });
+
+    expect(mocks.markCanceled).toHaveBeenCalledWith({}, "ready-job", "recipient_email_missing");
+    expect(mocks.markCanceled).toHaveBeenCalledWith({}, "canceled-job", "recipient_email_missing");
+    expect(mocks.sendSpotReadyEmail).not.toHaveBeenCalled();
+    expect(mocks.sendDateCanceledEmail).not.toHaveBeenCalled();
+    expect(mocks.markFailed).not.toHaveBeenCalled();
   });
 
   it("logs one JSON line per failed job with the reason and whether it retries", async () => {
