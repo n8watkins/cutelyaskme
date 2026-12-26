@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { dayIndexFromDate, slotMinutes, daySlots, formatDayHours, openBadge, toOpenSlots } from "./hours";
+import { dayIndexFromDate, slotMinutes, daySlots, formatDayHours, openAround, openBadge, toOpenSlots } from "./hours";
 import type { OpenSlot } from "./hours";
 
 // Restaurant: Fri 5pm–11pm, Sat 5pm–1am (overnight)
@@ -56,6 +56,27 @@ describe("daySlots", () => {
   });
   it("empty for closed days", () => {
     expect(daySlots(slots, 0)).toEqual([]);
+  });
+});
+
+describe("openAround", () => {
+  const open = (day: number, start: string, end: string, is_overnight = false) => ({ day, start, end, is_overnight });
+
+  it("runs on past midnight, and has what is left of the night before", () => {
+    const bar = [open(4, "1700", "0200", true), open(5, "1700", "0200", true)];
+    expect(openAround(bar, 5)).toEqual([
+      { start: -420, end: 120 },
+      { start: 1020, end: 1560 },
+    ]);
+  });
+
+  it("is one long stretch for a place that never closes", () => {
+    const always = Array.from({ length: 7 }, (_, day) => open(day, "0000", "2400"));
+    expect(openAround(always, 6)).toEqual([{ start: -1440, end: 2880 }]);
+  });
+
+  it("is empty on a day off", () => {
+    expect(openAround([open(1, "0900", "1700"), open(3, "0900", "1700")], 2)).toEqual([]);
   });
 });
 

@@ -2,7 +2,7 @@ import { haversineMiles, type LatLng } from "../geo";
 import { fallbackLeg } from "../route-legs";
 import type { Area } from "../areas";
 import type { Venue } from "../venues";
-import type { Hop, Reach, Trip } from "./types";
+import type { Hop, Place, Reach, Trip } from "./types";
 
 // Step two: which place for each stop. Fair for both of them first, then close
 // together, then well liked.
@@ -13,6 +13,8 @@ export type Side = { area: Area; reach: Reach };
 const WALK_MILES = 0.6;
 /** Finding the car, parking, looking for the door. */
 const PARKING_MINUTES = 3;
+/** Nobody minds leaving this much before we said they would. */
+const EARLY_OUT_MINUTES = 15;
 
 /**
  * Where to look: on the line between the two of them, nearer to whoever wants
@@ -80,13 +82,23 @@ function tripCost(place: LatLng, asker: Side, asked: Side): number {
   return Math.max(mine, theirs) * 30 + Math.abs(mine - theirs) * 20 + over * 120;
 }
 
-function likedScore(place: Venue): number {
+type Liked = Pick<Venue, "rating" | "reviews">;
+
+function likedScore({ rating, reviews }: Liked): number {
   // No rating (a park on the open map) is neither good nor bad.
-  return place.rating > 0 ? (place.rating - 4.2) * 12 : 0;
+  if (rating === 0) return 0;
+  // Three people calling somewhere perfect says less than 900 calling it great.
+  const trust = reviews === undefined ? 1 : reviews / (reviews + 40);
+  return (rating - 4.2) * 12 * trust;
+}
+
+/** Whether a place is open for a whole stop. When we don't know its hours, we say yes. */
+export function isOpen({ open }: Pick<Place, "open">, start: number, end: number): boolean {
+  return !open || open.some((hours) => hours.start <= start && hours.end >= end - EARLY_OUT_MINUTES);
 }
 
 /** The best places for one stop on its own, best first. */
-export function rankPlaces<P extends Venue>(places: readonly P[], asker: Side, asked: Side): P[] {
+export function rankPlaces<P extends LatLng & Liked>(places: readonly P[], asker: Side, asked: Side): P[] {
   return [...places]
     .map((place) => ({ place, cost: tripCost(place, asker, asked) - likedScore(place) }))
     .sort((a, b) => a.cost - b.cost)
@@ -97,7 +109,7 @@ export function rankPlaces<P extends Venue>(places: readonly P[], asker: Side, a
  * One place for each stop. `null` stands for a stop that has no place of its
  * own (at home, or anywhere), and stays null.
  */
-export function choosePlaces<P extends Venue>(
+export function choosePlaces<P extends LatLng & Liked>(
   stops: readonly (readonly P[] | null)[],
   asker: Side,
   asked: Side,

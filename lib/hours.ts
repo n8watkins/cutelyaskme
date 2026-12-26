@@ -77,6 +77,24 @@ export function daySlots(slots: OpenSlot[], day: number): { start: number; end: 
     .sort((a, b) => a.start - b.start);
 }
 
+/**
+ * When a place is open around one day, in minutes after that day's midnight. A
+ * late night runs on past 1440, and a place that never closes is one long stretch.
+ */
+export function openAround(slots: OpenSlot[], day: number): { start: number; end: number }[] {
+  const stretches: { start: number; end: number }[] = [];
+  for (const shift of [-1, 0, 1]) {
+    for (const slot of daySlots(slots, (day + shift + 7) % 7)) {
+      const start = slot.start + shift * 1440;
+      const end = slot.end + shift * 1440;
+      const last = stretches.at(-1);
+      if (last && start <= last.end) last.end = Math.max(last.end, end);
+      else stretches.push({ start, end });
+    }
+  }
+  return stretches.filter(({ start, end }) => end > 0 && start < 1440);
+}
+
 /** "5:00 PM – 11:00 PM, …" for a day, or "Closed". */
 export function formatDayHours(slots: OpenSlot[], day: number): string {
   const ranges = daySlots(slots, day);

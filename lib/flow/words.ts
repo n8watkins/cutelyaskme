@@ -1,5 +1,6 @@
 import { getActivity } from "../activities";
 import { formatTime } from "../datetime";
+import { isOpen } from "./places";
 import { dayName, getPart, splitTime } from "./times";
 import type { LeftOut, Need, Plan, PlanStop, Reach, Reason, TimeKey, Trip } from "./types";
 
@@ -67,6 +68,18 @@ export function tripText(trip: Trip, them: string): string {
   return `About ${trip.asker} min for you, ${trip.asked} for ${them}`;
 }
 
+/** "Open until 10:00 PM", or what's wrong when a place isn't open for the whole stop. */
+export function hoursText({ place, start, end }: Pick<PlanStop, "place" | "start" | "end">) {
+  if (!place?.open) return null;
+  const now = place.open.find((hours) => hours.start <= start && hours.end > start);
+  if (!now) {
+    const later = place.open.find((hours) => hours.start > start);
+    return { shut: true, text: later ? `Doesn't open until ${clock(later.start)}` : "Closed by then" };
+  }
+  if (!isOpen(place, start, end)) return { shut: true, text: `Closes at ${clock(now.end)}` };
+  return now.end - now.start >= 1440 ? null : { shut: false, text: `Open until ${clock(now.end)}` };
+}
+
 /** Why a plan suits them, said to the person who asked. */
 export function reasonText(reason: Reason, them: string): string {
   switch (reason.kind) {
@@ -94,6 +107,10 @@ export function leftOutText({ id, why }: LeftOut, them: string): string {
       return `${ideaName(id)} doesn't fit what ${them} asked for`;
     case "place":
       return `We found nowhere for ${ideaInText(id)} between you two`;
+    case "closed":
+      return `Every place we found for ${ideaInText(id)} is closed then`;
+    case "failed":
+      return `We couldn't look up places for ${ideaInText(id)} just now`;
     case "far":
       return `${ideaName(id)} was too far from the rest`;
     case "room":

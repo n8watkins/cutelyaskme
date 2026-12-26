@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ACTIVITIES } from "../activities";
-import { hints, ideaInText, stopNames, timesText } from "./words";
+import type { Place } from "./types";
+import { hints, hoursText, ideaInText, stopNames, timesText } from "./words";
 
 describe("saying it", () => {
   it("groups times by day, the way people say them", () => {
@@ -20,6 +21,21 @@ describe("saying it", () => {
   it("only starts a sentence with a capital", () => {
     expect(stopNames([{ id: "ramen" }, { id: "mini-golf" }, { id: "ice-cream" }])).toBe("Ramen, mini golf and ice cream");
     expect(ideaInText("korean-bbq")).toBe("Korean BBQ");
+  });
+
+  it("says until when a place is open, and what's wrong when it isn't", () => {
+    const at = (start: number, end: number, open?: Place["open"]) =>
+      hoursText({ place: { open } as Place, start, end })?.text ?? null;
+    const lunch = [{ start: 11 * 60, end: 15 * 60 }];
+    const both = [...lunch, { start: 17 * 60, end: 22 * 60 }];
+    expect(at(720, 780, both)).toBe("Open until 3:00 PM");
+    // Ten minutes short is close enough.
+    expect(at(850, 910, both)).toBe("Open until 3:00 PM");
+    expect(at(850, 940, both)).toBe("Closes at 3:00 PM");
+    expect(at(930, 990, both)).toBe("Doesn't open until 5:00 PM");
+    expect(at(930, 990, lunch)).toBe("Closed by then");
+    expect(at(930, 990, [{ start: -1440, end: 2880 }])).toBeNull();
+    expect(at(930, 990)).toBeNull();
   });
 
   it("never names a place or an idea in a hint about a surprise", () => {
