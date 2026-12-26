@@ -92,6 +92,7 @@ try {
 
     const required = [
       "app_migrations",
+      "asks",
       "date_plans",
       "invites",
       "notification_jobs",
@@ -104,6 +105,7 @@ try {
       if (!after.has(table)) throw new Error(`Required table is missing: ${table}`);
     }
     const requiredColumns = {
+      asks: ["invite_id", "timezone", "answer", "answered_at", "declined_at", "half", "plans"],
       invites: ["location_lat", "location_lng", "capability_version"],
       date_plans: ["timezone", "notification_mode", "revealed_at"],
       plan_stops: ["position", "duration_minutes", "travel_minutes", "leg_mode"],
