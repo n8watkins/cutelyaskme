@@ -82,7 +82,9 @@ export default async function DashboardPage() {
       )
       .map((plan) => plan.id),
   );
-  const plansWithVisibleDetails = completedPlans.filter(
+  // Only for the map and the stats: a date that was called off isn't one of them.
+  const keptPlans = completedPlans.filter((plan) => !plan.canceledAt);
+  const plansWithVisibleDetails = keptPlans.filter(
     (plan) => !hiddenSurprisePlanIds.has(plan.id),
   );
   const upcomingPlans = completedPlans.filter(
@@ -187,7 +189,7 @@ export default async function DashboardPage() {
   // "Our map" — every venue from your plans that has coordinates.
   const mapPoints: HistoryPoint[] = [];
   for (const plan of myPlans) {
-    if (hiddenSurprisePlanIds.has(plan.id)) continue;
+    if (plan.canceledAt || hiddenSurprisePlanIds.has(plan.id)) continue;
     const entries = (stopsByPlan.get(plan.id) ?? []).flatMap((stop) => {
       const venue = parseJson<Venue | null>(stop.venue, null);
       return venue ? [{ activity: stop.activity, venue }] : [];
@@ -222,7 +224,7 @@ export default async function DashboardPage() {
     }
     return best;
   }
-  const totalDates = completedPlans.length;
+  const totalDates = keptPlans.length;
   const favCuisine = mode(
     plansWithVisibleDetails
       .map((p) => p.selectedEntree)
@@ -424,10 +426,10 @@ export default async function DashboardPage() {
 
       {(mapPoints.length > 0 || totalDates > 0) && (
         <section className="mb-8">
-          <div className="mb-3 flex items-center justify-between">
+          <div className="flex items-baseline justify-between">
             <Heading>💞 Your map + stats</Heading>
             {mapPoints.length > 0 && (
-              <span className="text-xs font-black text-[#c0a0b0]">{mapPoints.length} spots</span>
+              <span className="text-xs font-black text-[#8a6a78]">{mapPoints.length} spots</span>
             )}
           </div>
           {mapPoints.length > 0 && (
