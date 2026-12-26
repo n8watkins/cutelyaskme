@@ -46,6 +46,10 @@ The folders are `matcha`, `arcade`, `beach`, `christmas`, `newyear`, `valentines
 idea without a picture for the look keeps its everyday one, so you can add them one by one. The two envelopes on the
 card, `ask`, matter most: everyone sees those first.
 
+A texted link shows the card in its look too. Those pictures are in `public/art/share`. After a new `ask` or `yes`, run
+`npm run art:share` to make them again. The first time, run `npm run test:e2e:install` before it: that gets the browser
+which draws them.
+
 ## A whole new look
 
 Say you want a Cowboy look.
@@ -56,6 +60,7 @@ Say you want a Cowboy look.
    `"cowboy": "Both wear a tiny brown cowboy hat with a pink band. A small cactus stands on the sand beside them.",`
 3. Run `npm run art:prompts`. The look is now at the end of [PROMPTS.md](PROMPTS.md), and its folder is
    `art/inbox/cowboy`.
+4. Make and import its `ask`, then run `npm run art:share`.
 
 To change how everything is drawn, not only what they wear, change the style sentences in `lib/art-prompts.ts`. Then
 make six stickers you love and put them in a new `reference.png` before you make the rest.

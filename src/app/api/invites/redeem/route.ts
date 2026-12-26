@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { datePlans, invites } from "@/lib/db/schema";
+import { withoutToken } from "@/lib/invite-token";
 import { mintPlanCapability } from "@/lib/plan-capability";
 import { planCapabilityCookieName } from "@/lib/plan-route-access";
 import { resolveZonedDateTime } from "@/lib/plan-time";
@@ -13,7 +14,7 @@ export async function GET(request: NextRequest) {
   const token = request.nextUrl.searchParams.get("token")?.trim();
   if (!token) return NextResponse.redirect(new URL("/", request.url));
 
-  const [record] = await db
+  const found = db
     .select({
       plan: datePlans,
       capabilityVersion: invites.capabilityVersion,
@@ -22,6 +23,7 @@ export async function GET(request: NextRequest) {
     .innerJoin(datePlans, eq(datePlans.inviteId, invites.id))
     .where(and(eq(invites.token, token), eq(invites.status, "completed")))
     .limit(1);
+  const [record] = await found.catch(withoutToken);
   if (!record) return NextResponse.redirect(new URL("/login", request.url));
 
   const planPath = `/plan/${record.plan.id}`;

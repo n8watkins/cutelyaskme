@@ -18,6 +18,7 @@ vi.mock("@/lib/place-cache", () => ({
     state.keptFor.set(key, ttlMs);
   },
 }));
+vi.mock("@/lib/rate-limit", () => ({ checkRateLimit: async () => true }));
 
 import { GET } from "../src/app/api/geocode/route";
 

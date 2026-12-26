@@ -7,6 +7,9 @@ import { Icon, type IconName } from "./icons";
 import { Pick } from "./ui";
 
 const PART_ICONS: Record<Part, IconName> = { morning: "rise", afternoon: "sun", evening: "set", night: "moon" };
+/** The day, then its four parts. A narrow phone needs the width for "Afternoon". */
+const COLUMNS =
+  "grid grid-cols-[4.1rem_repeat(4,minmax(0,1fr))] gap-x-2.5 max-[380px]:grid-cols-[3.4rem_repeat(4,minmax(0,1fr))]";
 export const HOURS: Record<Part, string> = { morning: "9 to 12", afternoon: "12 to 5", evening: "5 to 9", night: "after 9" };
 
 export type Now = { today: string; minute: number };
@@ -56,10 +59,10 @@ export function TimeGrid({
           );
         })}
       </div>
-      <div aria-hidden className="mb-2 grid grid-cols-[4.1rem_repeat(4,minmax(0,1fr))] gap-x-2.5 text-center">
+      <div aria-hidden className={`mb-2 text-center ${COLUMNS}`}>
         <span />
         {PARTS.map((part) => (
-          <span key={part.id} className="text-[0.8rem] font-black leading-tight">
+          <span key={part.id} className="text-[0.8rem] font-black leading-tight max-[380px]:text-[0.7rem]">
             <Icon name={PART_ICONS[part.id]} className="mx-auto mb-1 h-5 w-5" />
             {part.name}
             <span className="block text-[0.72rem] font-bold text-[var(--soft)]">{HOURS[part.id]}</span>
@@ -72,7 +75,7 @@ export function TimeGrid({
             key={day}
             role="group"
             aria-label={`${dayName(day)}, ${monthDay(day)}`}
-            className="grid grid-cols-[4.1rem_repeat(4,minmax(0,1fr))] items-center gap-x-2.5"
+            className={`items-center ${COLUMNS}`}
           >
             <span aria-hidden className="leading-tight">
               <span className="block text-[1.02rem] font-black">{day === now.today ? "Today" : shortDay(day)}</span>

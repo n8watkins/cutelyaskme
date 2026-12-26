@@ -4,7 +4,7 @@ import { AREAS } from "../areas";
 import { haversineMiles } from "../geo";
 import type { OpenSlot } from "../hours";
 import type { Venue } from "../venues";
-import { choosePlaces, middleOf, tripTo } from "./places";
+import { choosePlaces, middleOf, tooFarApart, tripTo } from "./places";
 import {
   applyChoice,
   canStartAt,
@@ -304,6 +304,13 @@ describe("the sky", () => {
 });
 
 describe("somewhere in between", () => {
+  it("exists for everyone around Los Angeles, and for nobody in two different cities", () => {
+    for (const mine of AREAS) for (const theirs of AREAS) expect(tooFarApart(mine, theirs), `${mine.label}, ${theirs.label}`).toBe(false);
+    for (const [city, lat, lng] of [["San Diego", 32.72, -117.16], ["San Francisco", 37.77, -122.42], ["New York", 40.71, -74.01]] as const) {
+      expect(tooFarApart(SILVER_LAKE, { lat, lng }), city).toBe(true);
+    }
+  });
+
   it("looks halfway when they'd both go as far", () => {
     const middle = middleOf({ area: SILVER_LAKE, reach: 30 }, { area: SANTA_MONICA, reach: 30 });
     expect(haversineMiles(middle, SILVER_LAKE)).toBeCloseTo(haversineMiles(middle, SANTA_MONICA), 1);

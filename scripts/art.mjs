@@ -7,8 +7,9 @@
 //   npm run art:import                       cuts out the pictures in art/inbox
 //   npm run art:status                       shows what is drawn and what is missing
 //   npm run art:status -- christmas          lists what is missing for a look
+//   npm run art:share                        makes the pictures a texted link shows
 
-import { mkdir, readdir, rename, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { build } from "esbuild";
 import sharp from "sharp";
@@ -19,7 +20,7 @@ const shown = path.join(root, "public/art");
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export * from "./lib/art-cutout"; export * from "./lib/art-prompts";`,
+    contents: `export * from "./lib/art-cutout"; export * from "./lib/art-prompts"; export * from "./lib/looks"; export * from "./lib/pictures";`,
     resolveDir: root,
   },
   bundle: true,
@@ -27,9 +28,19 @@ const { outputFiles } = await build({
   format: "esm",
   logLevel: "error",
 });
-const { DRESSED, SHELVES, fileFor, promptFor, promptsPage, readName, sheetFor, stickersIn } = await import(
-  `data:text/javascript,${encodeURIComponent(outputFiles[0].text)}`
-);
+const {
+  DRESSED,
+  LOOKS,
+  SHELVES,
+  fileFor,
+  picturePath,
+  promptFor,
+  promptsPage,
+  readName,
+  sharePicture,
+  sheetFor,
+  stickersIn,
+} = await import(`data:text/javascript,${encodeURIComponent(outputFiles[0].text)}`);
 
 /** What to say about each way a picture can look wrong. */
 const DOUBTS = {
@@ -44,8 +55,9 @@ const [command, ...names] = process.argv.slice(2).map((word) => word.toLowerCase
 if (command === "prompts") await prompts(names);
 else if (command === "import") await importPictures();
 else if (command === "status") await status(names[0]);
+else if (command === "share") await share();
 else {
-  console.error("Use one of: npm run art:prompts, npm run art:import, npm run art:status");
+  console.error("Use one of: npm run art:prompts, npm run art:import, npm run art:status, npm run art:share");
   process.exitCode = 1;
 }
 
@@ -136,6 +148,55 @@ async function save({ width, height, data }, file) {
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, webp);
   return webp.length;
+}
+
+/**
+ * What a chat shows under a texted link: the card in every look, and the same desk
+ * once it's a date. The browser draws them with the app's own styles, so run this
+ * again after changing a look, its question or its couple.
+ */
+async function share() {
+  const { chromium } = await import("@playwright/test");
+  const styles = await readFile(path.join(root, "components/flow/flow.css"), "utf8");
+  // CHROMIUM points at another browser than the one `npm run test:e2e:install` gets.
+  const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1200, height: 630 } });
+    for (const look of LOOKS) {
+      for (const [kind, id, words] of [["ask", "ask", look.question], ["date", "yes", "It's a date!"]]) {
+        const sticker = await readFile(path.join(root, "public", picturePath(id, look.id)), "base64");
+        await page.setContent(shareCard(styles, look.id, sticker, words));
+        const letters = await page.evaluate(async () => {
+          await Promise.all([...document.images].map((image) => image.decode()));
+          return (await document.fonts.load("76px 'Bagel Fat One'")).length;
+        });
+        if (letters === 0) throw new Error("The letters come from Google Fonts and didn't load. Try again online.");
+        const to = path.join(root, "public", sharePicture(look.id, kind));
+        await mkdir(path.dirname(to), { recursive: true });
+        const { size } = await sharp(await page.screenshot()).png({ palette: true, effort: 10 }).toFile(to);
+        console.log(`${path.relative(root, to)}  ${Math.round(size / 1024)} KB`);
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+}
+
+function shareCard(styles, look, sticker, words) {
+  return `<!doctype html>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&display=block">
+    <style>${styles}</style>
+    <style>
+      body { --font-bagel: "Bagel Fat One"; --font-nunito: sans-serif; margin: 0; height: 630px; display: grid; place-items: center; }
+      .scallop { zoom: 2; box-sizing: border-box; width: 440px; padding: 14px 26px 30px; text-align: center; }
+      img { width: 218px; height: 218px; margin: -28px 0 -30px; }
+      p { margin: 0; font-size: 39px; line-height: 1.04; text-wrap: balance; }
+    </style>
+    <body class="flow" data-look="${look}">
+      <div class="scallop-shadow" style="rotate: -1.5deg">
+        <div class="scallop"><img src="data:image/webp;base64,${sticker}"><p class="flow-name">${words}</p></div>
+      </div>
+    </body>`;
 }
 
 async function status(look) {

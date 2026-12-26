@@ -132,7 +132,8 @@ export const CANNOT_PLAN = {
   set: "This date is already set.",
   off: "This date was called off. Send a new ask for another day.",
   late: "The days they picked have gone by. Send a new ask for another day.",
-} as const satisfies Record<Exclude<AskerView["state"], "yes"> | "late", string>;
+  apart: "Even the middle is more than two hours away. If you'll be closer that day, change where you're coming from.",
+} as const satisfies Record<Exclude<AskerView["state"], "yes"> | "late" | "apart", string>;
 
 /** Everything the asker's page shows. */
 export function askerView(saved: SavedAsk): AskerView {

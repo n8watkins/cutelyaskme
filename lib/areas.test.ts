@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AREAS, findAreas, nearestArea } from "./areas";
+import { AREAS, findAreas, isAroundLosAngeles, nearestArea } from "./areas";
 
 describe("areas", () => {
   it("are all somewhere around Los Angeles, once each", () => {
@@ -18,6 +18,19 @@ describe("areas", () => {
     expect(findAreas("LAKE").map((area) => area.label)).toEqual(["Lakewood", "Silver Lake", "Toluca Lake"]);
     expect(findAreas("  ")).toEqual([]);
     expect(findAreas("nowhere at all")).toEqual([]);
+  });
+
+  it("know the city itself by name, but never name a point by it", () => {
+    expect(findAreas("los angeles").map((area) => area.label)).toEqual(["Los Angeles", "East Los Angeles", "West Los Angeles"]);
+    // lib/flow/plan.ts looks for the town in an address on this list, and says the
+    // neighborhood when it isn't there. Half the addresses around here say Los Angeles.
+    expect(AREAS.map((area) => area.label)).not.toContain("Los Angeles");
+    expect(nearestArea(findAreas("los angeles")[0])?.label).toBe("Downtown LA");
+  });
+
+  it("are told apart from places elsewhere with the same name", () => {
+    expect(isAroundLosAngeles(findAreas("fairfax")[0])).toBe(true);
+    expect(isAroundLosAngeles({ label: "Fairfax", lat: 38.85, lng: -77.3 })).toBe(false);
   });
 
   it("name a point by the closest one, unless nothing is close", () => {
