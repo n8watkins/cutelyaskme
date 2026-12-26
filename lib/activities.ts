@@ -120,7 +120,7 @@ export const ACTIVITIES: readonly Activity[] = [
   { id: "tea", name: "Tea stop", note: "Warm cup, soft talking", emoji: "🫖", group: "sips", slot: "treat", minutes: 45, parts: NOT_LATE, setting: "in", cost: 1, energy: 1, find: google("tea room") },
   { id: "boba", name: "Boba", note: "Trade sips, defend your order", emoji: "🧋", group: "sips", slot: "treat", minutes: 30, parts: NOT_EARLY, setting: "in", cost: 1, energy: 1, find: google("boba tea shop") },
   { id: "matcha", name: "Matcha", note: "Green and a little smug", emoji: "🍵", group: "sips", slot: "treat", minutes: 40, parts: DAY, setting: "in", cost: 1, energy: 1, find: google("matcha cafe") },
-  { id: "ice-cream", name: "Ice cream", note: "Race the drip", emoji: "🍦", group: "sips", slot: "treat", minutes: 30, parts: NOT_EARLY, setting: "out", cost: 1, energy: 1, find: google("ice cream shop") },
+  { id: "ice-cream", name: "Ice cream", note: "Race the drip", emoji: "🍦", group: "sips", slot: "treat", minutes: 30, parts: NOT_EARLY, setting: "in", cost: 1, energy: 1, find: google("ice cream shop") },
   { id: "donuts", name: "Donuts", note: "Half of each, that's the rule", emoji: "🍩", group: "sips", slot: "treat", minutes: 30, parts: ANY, setting: "in", cost: 1, energy: 1, find: google("donut shop") },
   { id: "bakery", name: "Bakery run", note: "Point at the flaky ones", emoji: "🥐", group: "sips", slot: "treat", minutes: 30, parts: MORNING, setting: "in", cost: 1, energy: 1, find: google("bakery") },
   { id: "hot-chocolate", name: "Hot chocolate", note: "Extra marshmallows, obviously", emoji: "🍫", group: "sips", slot: "treat", minutes: 30, parts: NOT_EARLY, setting: "in", cost: 1, energy: 1, find: google("hot chocolate cafe") },

@@ -153,6 +153,8 @@ function Play({ intro, next }: DemoProps) {
   );
 
   const unread = world.texts > world.opened;
+  /** Their page changes once they've heard, so it all happens in order. */
+  const known = world.texts === 2 ? date : null;
   const theirs =
     world.texts === 0 || unread ? (
       <Texts from={ask.from} look={ask.look} count={world.texts} onOpen={() => update({ opened: world.texts })} />
@@ -163,9 +165,9 @@ function Play({ intro, next }: DemoProps) {
           token: "demo",
           ask,
           timeZone: DEMO_ZONE,
-          state: date ? "set" : answer ? "sent" : world.no !== null ? "no" : "open",
+          state: known ? "set" : answer ? "sent" : world.no !== null ? "no" : "open",
           picks: answer?.picks ?? [],
-          date: date && dateView(date.plan, "asked", date.mode),
+          date: known && dateView(known.plan, "asked", known.mode),
         }}
         link={`https://${LINK}`}
         askHref={null}
