@@ -4,7 +4,7 @@ import { AREAS } from "../areas";
 import { haversineMiles } from "../geo";
 import type { OpenSlot } from "../hours";
 import type { Venue } from "../venues";
-import { choosePlaces, middleOf, tooFarApart, tripTo } from "./places";
+import { choosePlaces, isInReach, middleOf, tooFarApart, tripTo } from "./places";
 import {
   applyChoice,
   canStartAt,
@@ -366,6 +366,29 @@ describe("somewhere in between", () => {
   it("looks nearer to whoever wants to travel less", () => {
     const middle = middleOf({ area: SILVER_LAKE, reach: 60 }, { area: SANTA_MONICA, reach: 15 });
     expect(haversineMiles(middle, SANTA_MONICA) * 3).toBeLessThan(haversineMiles(middle, SILVER_LAKE));
+  });
+
+  it("can be off to one side, as long as neither of them has to go further than they said", () => {
+    const littleTokyo = { lat: 34.05, lng: -118.24 };
+    const pasadena = { area: area("Pasadena"), reach: 30 } as const;
+    const silverLake = { area: SILVER_LAKE, reach: 30 } as const;
+    expect(tripTo(littleTokyo, pasadena, silverLake)).toEqual({ asker: 30, asked: 15 });
+    expect(isInReach(littleTokyo, pasadena, silverLake)).toBe(true);
+    expect(isInReach(littleTokyo, { ...pasadena, reach: 15 }, silverLake)).toBe(false);
+  });
+
+  it("reaches further when the asker would go further", () => {
+    const golf = { lat: 34.11, lng: -118.17 };
+    const culverCity = area("Culver City");
+    const silverLake = { area: SILVER_LAKE, reach: 30 } as const;
+    expect(isInReach(golf, { area: culverCity, reach: 30 }, silverLake)).toBe(false);
+    expect(isInReach(golf, { area: culverCity, reach: 45 }, silverLake)).toBe(true);
+  });
+
+  it("is still the middle when they live further apart than they'd both go", () => {
+    const sides = [{ area: area("Long Beach"), reach: 15 }, { area: area("Pasadena"), reach: 15 }] as const;
+    expect(isInReach(middleOf(...sides), ...sides)).toBe(true);
+    expect(isInReach(area("Malibu"), ...sides)).toBe(false);
   });
 
   it("prefers a fair place over a slightly better one next to only one of them", () => {

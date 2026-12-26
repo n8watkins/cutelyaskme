@@ -4,7 +4,18 @@ import type { LatLng } from "../geo";
 import { dayIndexFromDate, openAround } from "../hours";
 import type { Venue } from "../venues";
 import { bestStart, makeIdeas, soonest, wantedBy, type Idea } from "./ideas";
-import { choosePlaces, detour, hopsOf, isOpen, middleOf, rankPlaces, searchMiles, tripTo, type Side } from "./places";
+import {
+  choosePlaces,
+  detour,
+  hopsOf,
+  isOpen,
+  isTooLong,
+  middleOf,
+  rankPlaces,
+  searchMiles,
+  tripTo,
+  type Side,
+} from "./places";
 import { skyOver, type Sky } from "./sky";
 import { dayName, getPart, isAhead, isFreeAfter, lastStart, sharedTimes, splitTime } from "./times";
 import type { Answer, AskerHalf, LeftOut, Need, Place, Plan, PlanStop, Reason, TimeKey, Wanted } from "./types";
@@ -39,6 +50,8 @@ export type Search = {
   words: string;
   near: LatLng;
   miles: number;
+  /** The two of them, to tell which places are too far. */
+  sides: readonly [asker: Side, asked: Side];
 };
 
 /** Ideas whose places couldn't be looked up: just now, or not anymore today. */
@@ -85,7 +98,7 @@ export function draftPlans(input: PlanInput): Draft {
     if (find.by !== "google" && find.by !== "map") continue;
     const words =
       find.by === "map" ? find.kind : activity.slot === "meal" && food ? `${food} ${find.query}` : find.query;
-    searches.set(activity.id, { id: activity.id, find, words, near, miles });
+    searches.set(activity.id, { id: activity.id, find, words, near, miles, sides: [asker, asked] });
   }
   return { input, ideas, searches: [...searches.values()], leftOut };
 }
@@ -270,8 +283,8 @@ function reasons(
   if (food.length > 0 && stops.some((stop) => getActivity(stop.id)?.slot === "meal")) {
     why.push({ kind: "needs", needs: food });
   }
-  if (trip && trip.asker > input.asker.reach * 1.1) why.push({ kind: "far", who: "asker" });
-  if (trip && trip.asked > input.asked.reach * 1.1) why.push({ kind: "far", who: "asked" });
+  if (trip && isTooLong(trip.asker, input.asker.reach)) why.push({ kind: "far", who: "asker" });
+  if (trip && isTooLong(trip.asked, input.asked.reach)) why.push({ kind: "far", who: "asked" });
   return why;
 }
 

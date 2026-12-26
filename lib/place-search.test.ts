@@ -36,6 +36,7 @@ vi.mock("@/lib/api-usage", () => ({ trackApiUsage: async () => undefined }));
 
 import { AREAS } from "./areas";
 import { draftPlans, finishPlans, type Search } from "./flow/plan";
+import type { Reach } from "./flow/types";
 import { lookUp } from "./place-search";
 
 const GOOGLE = "https://places.googleapis.com/v1/places:searchText";
@@ -43,12 +44,18 @@ const MAP = "https://overpass-api.de/api/interpreter";
 const MIRROR = "https://overpass.kumi.systems/api/interpreter";
 
 const MIDDLE = { lat: 34.0553, lng: -118.3449 };
+/** Two people who live in the same place, and how many minutes each of them would go. */
+const neighbors = (asker: Reach, asked: Reach): Search["sides"] => {
+  const area = { label: "Mid-Wilshire", ...MIDDLE };
+  return [{ area, reach: asker }, { area, reach: asked }];
+};
 const google = (id: string, query = id): Search => ({
   id,
   find: { by: "google", query },
   words: query,
   near: MIDDLE,
   miles: 4,
+  sides: neighbors(15, 15),
 });
 const onMap = (id: string, kind: "park" | "viewpoint" | "stargazing" = "park"): Search => ({
   id,
@@ -56,7 +63,10 @@ const onMap = (id: string, kind: "park" | "viewpoint" | "stargazing" = "park"): 
   words: kind,
   near: MIDDLE,
   miles: 4,
+  sides: neighbors(15, 15),
 });
+/** A mile is about 0.0145 of a degree. */
+const milesNorth = (miles: number) => ({ lat: MIDDLE.lat + miles * 0.01447, lng: MIDDLE.lng });
 
 /** A place from Google, a little way from the middle. */
 const place = (id: string, more: object = {}) => ({
@@ -319,15 +329,45 @@ describe.sequential("looking up places for a draft", () => {
   });
 
   it("drops places too far away to be in the plan", async () => {
-    // A mile is about 0.0145 of a degree, and this search allows six.
-    const milesNorth = (miles: number) => ({ location: { latitude: MIDDLE.lat + miles * 0.01447, longitude: MIDDLE.lng } });
-    mockServers({
-      google: () =>
-        Response.json({ places: [place("near", milesNorth(5.8)), place("far", milesNorth(6.2)), place("nowhere", { location: undefined })] }),
-    });
-    const { places, missed } = await lookUp([google("arcade")], "sender-1");
-    expect(places.arcade.map(({ id }) => id)).toEqual(["near"]);
-    expect(missed).toEqual({});
+    const at = (miles: number) => {
+      const { lat, lng } = milesNorth(miles);
+      return place(`${miles}`, { location: { latitude: lat, longitude: lng } });
+    };
+    const asked = mockServers({ google: () => Response.json({ places: [at(5.8), at(6.2), at(9), at(12), place("nowhere", { location: undefined })] }) });
+    const kept = async (sides: Search["sides"]) => {
+      const { places, missed } = await lookUp([{ ...google("arcade"), sides }], "sender-1");
+      expect(missed).toEqual({});
+      return places.arcade.map(({ id }) => id);
+    };
+    // Around the middle is always fine: six miles, for this search.
+    expect(await kept(neighbors(15, 15))).toEqual(["5.8"]);
+    // Nine miles is half an hour, so it's fine when they'd both go that far.
+    expect(await kept(neighbors(30, 15))).toEqual(["5.8"]);
+    expect(await kept(neighbors(30, 30))).toEqual(["5.8", "6.2", "9"]);
+    expect(await kept(neighbors(45, 45))).toEqual(["5.8", "6.2", "9", "12"]);
+    expect(asked).toHaveLength(1);
+  });
+
+  it("looks further around on the open map when there's nothing close by", async () => {
+    const { lat, lng } = milesNorth(9);
+    const hill: Answer = (query) =>
+      Response.json({ elements: query.includes("around:19312,") ? [{ type: "node", id: 9, lat, lon: lng, tags: { name: "Far Hill" } }] : [] });
+    const asked = mockServers({ map: hill });
+    const view = { ...onMap("view", "viewpoint"), sides: neighbors(30, 30) };
+    const { places } = await lookUp([view], "sender-1");
+    expect(places.view.map(({ name }) => name)).toEqual(["Far Hill"]);
+    expect(asked.map(({ words }) => words.match(/around:(\d+)/)![1])).toEqual(["6437", "19312"]);
+
+    // Not for someone who won't go that far, and not once more for the next couple.
+    expect((await lookUp([onMap("view", "viewpoint")], "sender-2")).places.view).toEqual([]);
+    expect(asked).toHaveLength(2);
+  });
+
+  it("never pays Google for a second look", async () => {
+    const asked = mockServers({ google: () => Response.json({}) });
+    const { places } = await lookUp([{ ...google("ice-skating"), sides: neighbors(60, 60) }], "sender-1");
+    expect(places["ice-skating"]).toEqual([]);
+    expect(asked).toHaveLength(1);
   });
 
   it("drops places that are closed for good or for now", async () => {

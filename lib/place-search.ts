@@ -4,6 +4,7 @@
 
 import { reserveTrackedApiCall, returnTrackedApiCall } from "@/lib/api-budget";
 import { trackApiUsage } from "@/lib/api-usage";
+import { isInReach, MOST_MILES } from "@/lib/flow/places";
 import type { Missed, Search } from "@/lib/flow/plan";
 import { haversineMiles, roughly, type LatLng } from "@/lib/geo";
 import { TIME_LIMIT_MS, USER_AGENT } from "@/lib/geocoder";
@@ -362,25 +363,31 @@ export async function lookUp(
   const missed: Missed = {};
   const until = Date.now() + WHOLE_LIMIT_MS;
 
-  const run = async (search: Search, servers?: string[]) => {
+  const look = ({ find, words, near }: Search, howWide: number, servers?: string[]) => {
     // Rounded, so that couples from the same parts of town share a search.
-    const center = roughly(search.near);
-    const miles = Math.ceil(search.miles);
+    const center = roughly(near);
+    const miles = Math.ceil(howWide);
     const around = { center, meters: Math.round(miles * METERS_PER_MILE) };
-    const found =
-      search.find.by === "map"
-        ? await searchOpenMap({ kind: search.find.kind, around, userId, until, servers })
-        : await searchGoogleOnce({
-            cacheKey: `gp-near:${search.words}:${center.lat},${center.lng}:${miles}mi`,
-            userId,
-            words: search.words,
-            around,
-            skipClosed: true,
-            until,
-          });
+    return find.by === "map"
+      ? searchOpenMap({ kind: find.kind, around, userId, until, servers })
+      : searchGoogleOnce({
+          cacheKey: `gp-near:${words}:${center.lat},${center.lng}:${miles}mi`,
+          userId,
+          words,
+          around,
+          skipClosed: true,
+          until,
+        });
+  };
+
+  const run = async (search: Search, servers?: string[]) => {
+    let found = await look(search, search.miles, servers);
+    // Google looks past the circle by itself. The open map never does, so when there's
+    // nothing in it, that gets a second, wider look.
+    const none = Array.isArray(found) && found.length === 0;
+    if (none && search.find.by === "map" && search.miles < MOST_MILES) found = await look(search, MOST_MILES, servers);
     if (Array.isArray(found)) {
-      // Google only starts from the circle, so some of these can be far away.
-      places[search.id] = found.filter((place) => haversineMiles(search.near, place) <= search.miles * 1.5);
+      places[search.id] = found.filter((place) => isInReach(place, ...search.sides));
       delete missed[search.id];
     } else missed[search.id] = found === "out of budget" ? "limit" : "failed";
     return found;
