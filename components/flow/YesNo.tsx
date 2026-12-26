@@ -79,7 +79,7 @@ export function YesNo({ onYes }: { onYes: () => void }) {
           void party(event.currentTarget, 60);
           onYes();
         }}
-        className={`stuck main-button absolute left-1/2 top-1/2 h-16 w-44 -translate-x-1/2 -translate-y-1/2 rounded-full text-2xl font-black yes-${Math.min(tries, 4)}`}
+        className={`stuck main-button absolute left-1/2 top-1/2 h-16 w-44 max-[350px]:w-36 -translate-x-1/2 -translate-y-1/2 rounded-full text-2xl font-black yes-${Math.min(tries, 4)}`}
       >
         Yes!
       </button>
