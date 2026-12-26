@@ -1,4 +1,5 @@
 import type { Trip } from "@/lib/flow/types";
+import { tripText } from "@/lib/flow/words";
 import { Icon } from "./icons";
 
 /**
@@ -7,11 +8,15 @@ import { Icon } from "./icons";
  */
 export function Middle({ trip, them }: { trip: Trip; them: string }) {
   return (
-    <span className="block">
+    <span className="@container block">
       <span className="sr-only">
         About {trip.asker} minutes for you and {trip.asked} for {them}
       </span>
-      <span aria-hidden className="flex items-center gap-1.5 text-[0.92rem] font-extrabold">
+      {/* With large letters there's no room to draw it. */}
+      <span aria-hidden className="block font-extrabold @min-[13rem]:hidden">
+        {tripText(trip, them)}
+      </span>
+      <span aria-hidden className="hidden items-center gap-1.5 text-[0.92rem] font-extrabold @min-[13rem]:flex">
         <span>You</span>
         <Leg minutes={trip.asker} />
         <Icon name="heart" filled className="h-6 w-6 text-[var(--main)]" />

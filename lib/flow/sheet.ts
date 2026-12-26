@@ -1,5 +1,7 @@
-import { ACTIVITIES, GROUPS, seasonsOn, type Activity, type Group } from "../activities";
-import { splitTime } from "./times";
+import { ACTIVITIES, GROUPS, type Activity, type Group } from "../activities";
+import { bestStart, inSeason } from "./ideas";
+import { skyOver, type Sky } from "./sky";
+import { isFreeAfter, splitTime } from "./times";
 import type { TimeKey } from "./types";
 
 // What goes on the sticker sheet someone picks from, and in what order.
@@ -35,15 +37,27 @@ const IN_SEASON = 3;
 /** In season for months, but hours away for most people. Not what the sheet should open with. */
 const TOO_FAR_TO_LEAD: readonly string[] = ["snow-day"];
 
-/** Ideas that could happen at one of these times: the right season and time of day. */
+/** Nobody has said where they'd meet yet, so the sun over Los Angeles stands in. The plans go by the real one. */
+const SOMEWHERE = { lat: 34.05, lng: -118.25 };
+const SOMEWHERE_ZONE = "America/Los_Angeles";
+
+/** Ideas that suit one of these times, and that a plan could really be made of then. */
 export function ideasFor(times: readonly TimeKey[]): Activity[] {
-  const slots = times.map(splitTime).map(({ date, part }) => ({ part, seasons: seasonsOn(date) }));
-  return ACTIVITIES.filter((activity) =>
-    slots.some(
-      ({ part, seasons }) =>
-        activity.parts.includes(part) && (!activity.season || activity.season.some((s) => seasons.includes(s))),
-    ),
-  );
+  const slots = times.map((time) => ({ time, ...splitTime(time), freeAfter: isFreeAfter(time, times) }));
+  const skies = new Map<string, Sky | null>();
+  for (const { date } of slots) {
+    if (!skies.has(date)) skies.set(date, skyOver(date, SOMEWHERE, SOMEWHERE_ZONE));
+  }
+  return ACTIVITIES.filter((activity) => {
+    // The sun decides about these two, not the clock: in December it sets in the afternoon.
+    const bySun = activity.light === "sunset" || activity.light === "sunrise";
+    return slots.some(
+      ({ time, date, part, freeAfter }) =>
+        (bySun || activity.parts.includes(part)) &&
+        inSeason(activity, date) &&
+        bestStart(time, [{ activity, from: "asked" }], [null], skies.get(date)!, freeAfter, 0) !== null,
+    );
+  });
 }
 
 export type SheetTab = "mix" | Group;

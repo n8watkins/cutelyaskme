@@ -3,7 +3,9 @@ import {
   addDays,
   daysBetween,
   daysFrom,
+  daysToShow,
   isAhead,
+  isFreeAfter,
   isTimeKey,
   monthDay,
   sharedTimes,
@@ -24,6 +26,13 @@ describe("days", () => {
     expect(timeName("2027-01-02/night")).toBe("Saturday night");
     expect(shortDay("2027-01-02")).toBe("Sat");
     expect(monthDay("2027-01-02")).toBe("Jan 2");
+  });
+
+  it("show whole weeks, and every time that's stamped", () => {
+    expect(daysToShow([], "2027-01-02", 7)).toBe(7);
+    expect(daysToShow(["2027-01-08/evening"], "2027-01-02", 7)).toBe(7);
+    expect(daysToShow(["2027-01-09/evening"], "2027-01-02", 7)).toBe(14);
+    expect(daysToShow(["2027-01-09/evening"], "2027-01-02", 21)).toBe(21);
   });
 });
 
@@ -46,9 +55,16 @@ describe("times", () => {
 
   it("stops offering a part of today once it's nearly over", () => {
     const today = "2027-01-02";
-    expect(isAhead("2027-01-02/evening", today, 19 * 60)).toBe(true);
-    expect(isAhead("2027-01-02/evening", today, 20 * 60 + 30)).toBe(false);
+    // An hour to get ready, and the last evening starts at half past eight.
+    expect(isAhead("2027-01-02/evening", today, 19 * 60 + 30)).toBe(true);
+    expect(isAhead("2027-01-02/evening", today, 19 * 60 + 31)).toBe(false);
     expect(isAhead("2027-01-03/morning", today, 23 * 60)).toBe(true);
     expect(isAhead("2027-01-01/night", today, 0)).toBe(false);
+  });
+
+  it("knows when someone is free for the next part as well", () => {
+    expect(isFreeAfter("2027-01-02/evening", ["2027-01-02/evening", "2027-01-02/night"])).toBe(true);
+    expect(isFreeAfter("2027-01-02/evening", ["2027-01-02/evening", "2027-01-03/night"])).toBe(false);
+    expect(isFreeAfter("2027-01-02/night", ["2027-01-02/night", "2027-01-03/morning"])).toBe(false);
   });
 });

@@ -60,9 +60,9 @@ export function DateSet({
       >
         <Party when={over ? false : celebrate} />
         <div className="paper rounded-2xl p-5">
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
             <Sticker id="yes" look={look} className="tilt-c -my-2 max-w-[6.4rem] shrink-0" />
-            <div>
+            <div className="min-w-0 flex-[1_1_7rem]">
               <p className="flow-name text-[1.7rem] leading-none">{monthDay(date.day)}</p>
               <p className="mt-1.5 text-lg font-black leading-tight">
                 {clock(date.start)} to {clock(date.end)}
@@ -76,15 +76,15 @@ export function DateSet({
                 <Icon name="calendar" className="h-5 w-5" />
                 Add it to your calendar
               </p>
-              <div className="mt-3 grid grid-cols-2 gap-3">
-                <Pick on={false} onClick={saveFile}>
+              <div className="mt-3 flex flex-wrap gap-3">
+                <Pick className="flex-[1_1_6.5rem]" onClick={saveFile}>
                   Apple
                 </Pick>
                 <a
                   href={googleEvent(date, them, link, timeZone)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="stuck pick inline-flex min-h-11 items-center justify-center rounded-full px-4 text-[0.98rem] font-extrabold"
+                  className="stuck pick inline-flex min-h-11 flex-[1_1_6.5rem] items-center justify-center rounded-full px-4 text-[0.98rem] font-extrabold"
                 >
                   Google
                 </a>
@@ -95,9 +95,9 @@ export function DateSet({
           {stops ? (
             <ol className="perforated mt-6 grid gap-4 pt-5">
               {stops.map((stop) => (
-                <li key={stop.id} className="flex items-center gap-3.5">
+                <li key={stop.id} className="flex flex-wrap items-center gap-x-3.5 gap-y-2">
                   <Sticker id={stop.id} look={look} className="max-w-[4.4rem] shrink-0" />
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0 flex-[1_1_6rem] break-words">
                     <p className="font-extrabold leading-tight text-[var(--faint)]">{clock(stop.start)}</p>
                     <p className="text-lg font-black leading-tight">{ideaName(stop.id)}</p>
                     {stop.place ? (

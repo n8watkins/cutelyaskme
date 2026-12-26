@@ -1,36 +1,40 @@
 "use client";
 
-import { useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from "react";
 import { DEMO_ZONE, demoPlans, demoStory } from "@/lib/flow/demo";
 import { startOfDemo } from "@/lib/flow/demo-start";
 import { nowIn } from "@/lib/flow/times";
-import type { Answer, Ask, AskerHalf, LeftOut, Plan } from "@/lib/flow/types";
-import { dateView, type DateMode } from "@/lib/flow/views";
+import type { Answer, Ask, Plan } from "@/lib/flow/types";
+import { dateView, type DateMode, type Made } from "@/lib/flow/views";
 import type { LookId } from "@/lib/looks";
 import { applyChoice } from "@/lib/flow/plan";
 import { AskedSide } from "./AskedSide";
 import { AskerSide } from "./AskerSide";
+import { useDraft } from "./hooks";
 import { Icon } from "./icons";
 import { NewAsk } from "./NewAsk";
 import { Sticker } from "./Sticker";
 
-/** Everything that would be on the server, for as long as the page is open. */
+/** Everything that would be on the server. */
 type World = {
   ask: Ask;
-  /** The link is made. */
-  made: boolean;
+  /** They have their link. */
+  linked: boolean;
   /** How many texts have reached the other phone: the ask, then the date. */
   texts: 0 | 1 | 2;
   /** The last text they opened. */
   opened: 0 | 1 | 2;
   answer: Answer | null;
   no: string | null;
-  half: AskerHalf | null;
-  plans: { plans: Plan[]; leftOut: LeftOut[] } | null;
+  made: Made | null;
   date: { plan: Plan; mode: DateMode } | null;
 };
 
 type Side = "yours" | "theirs";
+
+/** Where they are in the demo, and how often they started over. */
+type Game = { world: World; side: Side; run: number };
+const asGame = (saved: unknown) => saved as Game;
 
 const LINK = "cutelyaskme.app/invite/demo";
 /** Long enough to see what it's doing. */
@@ -39,6 +43,32 @@ const THINKING = 1900;
 const STEPS = ["The ask", "Sam's answer", "Your half", "The plans"] as const;
 
 const never = () => () => {};
+
+/**
+ * On a phone, going back goes one screen back on the phone in front, the way it does in
+ * the app. From a first screen it leaves the demo.
+ */
+function useBackInside(front: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const isInside = () => window.history.state?.demo === true;
+    const enter = () => {
+      if (!isInside() && !window.matchMedia("(min-width: 64rem)").matches) window.history.pushState({ demo: true }, "");
+    };
+    const back = () => {
+      if (isInside()) return;
+      const button = front.current?.querySelector<HTMLElement>('section.flex [aria-label="Back"]');
+      if (!button) return window.history.back();
+      enter();
+      button.click();
+    };
+    document.addEventListener("click", enter);
+    window.addEventListener("popstate", back);
+    return () => {
+      document.removeEventListener("click", enter);
+      window.removeEventListener("popstate", back);
+    };
+  }, [front]);
+}
 
 const onlyHere = async () => {
   throw new Error("This demo only knows Los Angeles. The real app looks everywhere.");
@@ -70,55 +100,62 @@ function Play({ intro, next }: DemoProps) {
     const made = demoStory(guess.today);
     return { ...made, ask: { ...made.ask, ...kept } };
   });
-  const fresh: World = {
-    ask: { ...story.ask, times: [] },
-    made: false,
-    texts: 0,
-    opened: 0,
-    answer: null,
-    no: null,
-    half: null,
-    plans: null,
-    date: null,
-  };
-  const [world, setWorld] = useState(fresh);
-  /** Counts up to start both phones from scratch. */
-  const [run, setRun] = useState(0);
-  const [side, setSide] = useState<Side>("yours");
+  const [start] = useState<Game>({
+    world: {
+      ask: { ...story.ask, times: [] },
+      linked: false,
+      texts: 0,
+      opened: 0,
+      answer: null,
+      no: null,
+      made: null,
+      date: null,
+    },
+    side: "yours",
+    run: 0,
+  });
+  // Someone who looks at another page of ours can go on where they were, until tomorrow
+  // or until they write another card.
+  const key = `demo:${guess.today}:${JSON.stringify(kept)}`;
+  const [{ world, side, run }, setGame] = useDraft(key, start, asGame);
   const { ask, answer, date } = world;
-  const update = (part: Partial<World>) => setWorld((now) => ({ ...now, ...part }));
+  const update = (part: Partial<World>) => setGame((now) => ({ ...now, world: { ...now.world, ...part } }));
+  const setSide = (next: Side) => setGame((now) => ({ ...now, side: next }));
+  const phonesInHand = useRef<HTMLDivElement>(null);
+  useBackInside(phonesInHand);
 
   const replied = answer !== null || world.no !== null;
-  const at = world.plans ? 3 : replied ? 2 : world.texts > 0 ? 1 : 0;
+  const at = world.made ? 3 : replied ? 2 : world.texts > 0 ? 1 : 0;
   const turn: Side =
     world.texts === 0 ? "yours" : !replied ? "theirs" : world.no !== null || world.texts < 2 ? "yours" : "theirs";
   const over = world.no !== null || (world.texts === 2 && world.opened === 2);
 
   const jump = (step: number) => {
-    const { half } = story;
-    const told = { ...fresh, ask: story.ask, made: true, texts: 1, opened: 1 } as const;
-    const plans = demoPlans(guess.today, half, story.answer);
-    setWorld(
-      step === 0
-        ? fresh
-        : step === 1
-          ? { ...told, opened: 0 }
-          : step === 2
-            ? { ...told, answer: story.answer }
-            : { ...told, answer: story.answer, half, plans },
-    );
-    setRun(run + 1);
-    setSide(step === 1 ? "theirs" : "yours");
+    const told = { ...start.world, ask: story.ask, linked: true, texts: 1, opened: 1 } as const;
+    const answered = { ...told, answer: story.answer };
+    setGame({
+      world:
+        step === 0
+          ? start.world
+          : step === 1
+            ? { ...told, opened: 0 }
+            : step === 2
+              ? answered
+              : { ...answered, made: demoPlans(guess.today, story.half, story.answer) },
+      side: step === 1 ? "theirs" : "yours",
+      run: run + 1,
+    });
   };
 
-  const yours = !world.made ? (
+  const yours = !world.linked ? (
     <NewAsk
       guess={guess}
       timeZone={DEMO_ZONE}
       start={{ ...ask, look: kept?.look ?? null }}
+      draftKey={`${key}:${run}:ask`}
       sendLabel="Get my link"
       sendNote="In the app you sign in here, so the answer finds you."
-      onSend={async (sent) => update({ ask: sent, made: true })}
+      onSend={async (sent) => update({ ask: sent, linked: true })}
     />
   ) : (
     <AskerSide
@@ -132,23 +169,23 @@ function Play({ intro, next }: DemoProps) {
         state: date ? "set" : world.no !== null ? "no" : answer ? "yes" : "waiting",
         note: world.no ?? "",
         answer,
-        half: world.half,
-        made: world.plans,
+        made: world.made,
         date: date && dateView(date.plan, "asker", date.mode),
         planId: null,
       }}
+      draftKey={`${key}:${run}:yours`}
       newAskHref={null}
       leftOutNote="This demo only knows about 200 places. The real app looks everywhere."
       api={{
         plan: async (half) => {
           await new Promise((done) => setTimeout(done, THINKING));
-          const plans = demoPlans(guess.today, half, answer!);
-          update({ half, plans });
-          return plans;
+          const made = demoPlans(guess.today, half, answer!);
+          update({ made });
+          return made;
         },
         set: async (choice, mode) => {
-          const { half, plans } = world;
-          const plan = applyChoice(plans!.plans, choice, { timeZone: DEMO_ZONE, asker: half!, asked: answer! });
+          const { plans, half } = world.made!;
+          const plan = applyChoice(plans, choice, { timeZone: DEMO_ZONE, asker: half, asked: answer! });
           if (!plan) throw new Error("That plan changed. Go back and open it again.");
           update({ date: { plan, mode } });
         },
@@ -176,6 +213,7 @@ function Play({ intro, next }: DemoProps) {
           date: known && dateView(known.plan, "asked", known.mode),
         }}
         link={`https://${LINK}`}
+        draftKey={`${key}:${run}:theirs`}
         askHref={null}
         api={{
           reply: async (given) => update({ answer: given }),
@@ -259,7 +297,7 @@ function Play({ intro, next }: DemoProps) {
         ))}
       </div>
 
-      <div className="flex min-h-0 flex-1 lg:flex-none lg:gap-10">
+      <div ref={phonesInHand} className="flex min-h-0 flex-1 lg:flex-none lg:gap-10">
         {phones.map(([id, screen]) => (
           <section
             key={id}

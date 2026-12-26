@@ -6,8 +6,13 @@ type AskLine = Awaited<ReturnType<typeof listAsks>>[number];
 
 /** What to say about an ask that isn't a date yet, and where a tap goes. */
 function lineFor({ id, token, to, from, mine, state }: AskLine) {
-  if (!mine) return { title: `${from} has your answer`, next: "The plan shows up on your link", href: `/invite/${token}` };
+  const gone = "No date came of it in time";
+  if (!mine) {
+    const next = state === "late" ? gone : "The plan shows up on your link";
+    return { title: `${from} has your answer`, next, href: `/invite/${token}` };
+  }
   const href = `/ask/${id}`;
+  if (state === "late") return { title: `${to} said yes`, next: `${gone}. Ask again?`, href };
   if (state === "yes") return { title: `${to} said yes!`, next: "Find a time and a place in the middle", href };
   if (state === "no") return { title: `${to} can't make it`, next: "Now you know", href };
   return { title: `Waiting for ${to}`, next: "Send the link again, or see your card", href };

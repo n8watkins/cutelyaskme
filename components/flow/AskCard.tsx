@@ -108,7 +108,8 @@ function Blank({
         autoCapitalize="words"
         enterKeyHint={next ? "next" : "done"}
         spellCheck={false}
-        className="write-in min-h-11 w-40 min-w-0 px-1 text-center text-2xl"
+        dir="auto"
+        className={`write-in min-h-11 min-w-0 px-1 text-center ${value.length > 11 ? "w-56 text-lg" : "w-40 text-2xl"}`}
       />
     </div>
   );

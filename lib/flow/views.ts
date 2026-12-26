@@ -5,6 +5,9 @@ import { hints } from "./words";
 // What each side's screens are told about an ask. Built on the server, read in
 // the browser, so this is where the privacy rules in docs/ask-flow.md live.
 
+/** The plans, what they were made from, and when that was. */
+export type Made = { plans: Plan[]; leftOut: LeftOut[]; half: AskerHalf; at: string };
+
 export type AskerView = {
   id: string;
   /** The end of the link they send. */
@@ -17,8 +20,7 @@ export type AskerView = {
   note: string;
   /** What they sent back, without where they're coming from. */
   answer: Omit<Answer, "area"> | null;
-  half: AskerHalf | null;
-  made: { plans: Plan[]; leftOut: LeftOut[] } | null;
+  made: Made | null;
   /** Once the date is set, also when it was called off later. */
   date: DateView | null;
   planId: string | null;
@@ -32,7 +34,8 @@ export type AskedView = {
   token: string;
   ask: Ask;
   timeZone: string;
-  state: "open" | "no" | "sent" | "set" | "off";
+  /** Late is when every day they picked went by without a date. */
+  state: "open" | "no" | "sent" | "late" | "set" | "off";
   picks: string[];
   /** Once the date is set, also when it was called off later. */
   date: DateView | null;

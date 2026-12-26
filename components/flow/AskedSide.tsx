@@ -2,9 +2,8 @@
 
 import { useId, useState } from "react";
 import type { Area } from "@/lib/areas";
-import { ideasFor } from "@/lib/flow/sheet";
-import { dayName, daysFrom, isAhead, isTimeKey, sortTimes } from "@/lib/flow/times";
-import { MAX_PICKS, NEEDS, REACHES, type Answer, type Need, type Reach, type TimeKey } from "@/lib/flow/types";
+import { dayName, daysFrom, daysToShow, isAhead, isTimeKey, sortTimes } from "@/lib/flow/times";
+import { MAX_NOTE, MAX_PICKS, NEEDS, REACHES, type Answer, type Need, type Reach, type TimeKey } from "@/lib/flow/types";
 import { isOver, type AskedView } from "@/lib/flow/views";
 import { clock, NEED_NAMES } from "@/lib/flow/words";
 import type { LatLng } from "@/lib/geo";
@@ -12,7 +11,7 @@ import type { LookId } from "@/lib/looks";
 import { AreaPicker, ReachPicker, type AreaSearch } from "./AreaPicker";
 import { AskCard } from "./AskCard";
 import { DateSet } from "./DateSet";
-import { useDraft, useNow, useSteps, type Now } from "./hooks";
+import { useDraft, useNow, useSteps, useTrouble, type Now } from "./hooks";
 import { Icon } from "./icons";
 import { IdeaSheet } from "./IdeaSheet";
 import { StickerPile } from "./StickerPile";
@@ -38,14 +37,17 @@ type Draft = {
   reach: Reach;
   needs: Need[];
   note: string;
+  /** The note that goes with a no. Not the same one: someone can still change their mind. */
+  sorry: string;
 };
 
-const EMPTY: Draft = { picks: [], times: [], other: false, area: null, reach: 30, needs: [], note: "" };
+const EMPTY: Draft = { picks: [], times: [], other: false, area: null, reach: 30, needs: [], note: "", sorry: "" };
 const STEPS = ["card", "picks", "times", "from", "extras", "sorry"] as const;
-const NOTE_LENGTH = 200;
 
 function readDraft(saved: unknown): Draft {
-  const { picks, times, other, area, reach, needs, note } = (saved ?? {}) as Partial<Record<keyof Draft, unknown>>;
+  const { picks, times, other, area, reach, needs, note, sorry } = (saved ?? {}) as Partial<
+    Record<keyof Draft, unknown>
+  >;
   const place = area as Partial<Area> | null | undefined;
   return {
     picks: Array.isArray(picks) ? picks.filter((id) => typeof id === "string").slice(0, MAX_PICKS) : [],
@@ -57,7 +59,8 @@ function readDraft(saved: unknown): Draft {
         : null,
     reach: REACHES.find((minutes) => minutes === reach) ?? EMPTY.reach,
     needs: Array.isArray(needs) ? NEEDS.filter((need) => needs.includes(need)) : [],
-    note: typeof note === "string" ? note.slice(0, NOTE_LENGTH) : "",
+    note: typeof note === "string" ? note.slice(0, MAX_NOTE) : "",
+    sorry: typeof sorry === "string" ? sorry.slice(0, MAX_NOTE) : "",
   };
 }
 
@@ -88,20 +91,31 @@ export function AskedSide({
   const { from, look } = ask;
   const now = useNow(view.timeZone, guess);
   const [draft, setDraft, forget] = useDraft(draftKey, EMPTY, readDraft);
-  const { step: wanted, go, back } = useSteps(STEPS, inAddress);
-  const [trouble, setTrouble] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   /** What they just sent, until the server says the same. */
   const [done, setDone] = useState<{ state: "sent" | "no"; picks: string[] } | null>(null);
+
+  const offered = sortTimes(ask.times.filter((time) => isAhead(time, now.today, now.minute)));
+  const times = draft.times.filter((time) => isAhead(time, now.today, now.minute));
+  const state = view.state === "open" && done ? done.state : view.state;
+
+  // Opened halfway through on another phone: start from the first thing that's missing.
+  const missing = draft.picks.length === 0 ? 1 : times.length === 0 ? 2 : draft.area ? 5 : 3;
+  const { step, go, back } = useSteps(STEPS, {
+    inAddress,
+    draftKey,
+    before: { sorry: "card" },
+    fits: (wanted) => {
+      if (state !== "open") return "card";
+      return wanted === "sorry" ? wanted : STEPS[Math.min(STEPS.indexOf(wanted), missing)];
+    },
+  });
+  const [trouble, setTrouble] = useTrouble(step);
 
   const change = (part: Partial<Draft>) => {
     setTrouble(null);
     setDraft((latest) => ({ ...latest, ...part }));
   };
-  const offered = sortTimes(ask.times.filter((time) => isAhead(time, now.today, now.minute)));
-  const times = draft.times.filter((time) => isAhead(time, now.today, now.minute));
-  const ideas = ideasFor(offered.length > 0 ? offered : ask.times);
-  const state = view.state === "open" && done ? done.state : view.state;
 
   if (state === "no") {
     return (
@@ -149,6 +163,18 @@ export function AskedSide({
       />
     );
   }
+  if (state === "late") {
+    return (
+      <Desk look={look}>
+        <Screen
+          key="late"
+          title="Those days have gone by"
+          lead={`No date came of it in time. If you still want to go, tell ${from} to ask again.`}
+          foot={askHref ? <MainLink href={askHref}>Or ask {from} yourself</MainLink> : null}
+        />
+      </Desk>
+    );
+  }
   if (state === "sent" || state === "set") {
     const picks = done?.picks ?? view.picks;
     return (
@@ -180,10 +206,6 @@ export function AskedSide({
     setBusy(false);
   };
 
-  // Opened halfway through on another phone: start from the first thing that's missing.
-  const missing = draft.picks.length === 0 ? 1 : times.length === 0 ? 2 : draft.area ? 5 : 3;
-  const step = wanted === "sorry" ? wanted : STEPS[Math.min(STEPS.indexOf(wanted), missing)];
-
   switch (step) {
     case "card":
       return (
@@ -203,7 +225,7 @@ export function AskedSide({
             foot={
               <>
                 <Trouble>{trouble}</Trouble>
-                <MainButton busy={busy} onClick={() => send(() => api.decline(draft.note.trim()), "no")}>
+                <MainButton busy={busy} onClick={() => send(() => api.decline(draft.sorry.trim()), "no")}>
                   Let {from} know
                 </MainButton>
               </>
@@ -212,8 +234,8 @@ export function AskedSide({
             <Note
               label={`A note for ${from}`}
               hint="Thanks for asking me, but..."
-              value={draft.note}
-              onChange={(note) => change({ note })}
+              value={draft.sorry}
+              onChange={(sorry) => change({ sorry })}
             />
           </Screen>
         </Desk>
@@ -249,7 +271,13 @@ export function AskedSide({
               </>
             }
           >
-            <IdeaSheet ideas={ideas} picks={draft.picks} onToggle={toggle} look={look} />
+            <IdeaSheet
+              times={offered.length > 0 ? offered : ask.times}
+              picks={draft.picks}
+              onToggle={toggle}
+              look={look}
+              nothing="Nothing called that at the times on the card. Try another word, or put it in your note at the end."
+            />
           </Screen>
         </Desk>
       );
@@ -282,7 +310,7 @@ export function AskedSide({
           >
             {other ? (
               <TimeGrid
-                days={daysFrom(now.today, 14)}
+                days={daysFrom(now.today, daysToShow(times, now.today, 14))}
                 now={now}
                 on={times}
                 onChange={(next) => change({ times: sortTimes(next) })}
@@ -291,7 +319,13 @@ export function AskedSide({
               <OfferedTimes offered={offered} on={times} onChange={(next) => change({ times: next })} />
             )}
             {offered.length > 0 ? (
-              <QuietButton className="mt-6" onClick={() => change({ other: !other })}>
+              <QuietButton
+                className="mt-6"
+                onClick={() =>
+                  // Their own times aren't on this list, so they don't count anymore either.
+                  change(other ? { other: false, times: times.filter((time) => offered.includes(time)) } : { other: true })
+                }
+              >
                 {other ? `Back to ${from}'s times` : "None of these work for me"}
               </QuietButton>
             ) : null}
@@ -412,6 +446,7 @@ function Note({
   onChange: (note: string) => void;
 }) {
   const id = useId();
+  const room = MAX_NOTE - value.length;
   return (
     <div>
       <label htmlFor={id} className="mb-2 block text-xl font-black">
@@ -419,13 +454,22 @@ function Note({
       </label>
       <textarea
         id={id}
+        dir="auto"
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={hint}
-        maxLength={NOTE_LENGTH}
+        maxLength={MAX_NOTE}
         rows={3}
         className="field paper w-full resize-none rounded-lg px-4 py-3 text-lg font-bold leading-snug"
       />
+      {room > 0 && room <= 40 ? (
+        <p className="mt-2 font-bold text-[var(--soft)]">
+          Room for {room} more {room === 1 ? "letter" : "letters"}
+        </p>
+      ) : null}
+      <p aria-live="polite" className="mt-2 font-bold leading-snug text-[var(--soft)] empty:mt-0">
+        {room <= 0 ? "That's all that fits. If you pasted it, see if the end is still there." : null}
+      </p>
     </div>
   );
 }

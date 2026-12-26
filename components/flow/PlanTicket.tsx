@@ -14,7 +14,7 @@ export function PlanTicket({ plan, them, look, onOpen }: { plan: Plan; them: str
   return (
     <button type="button" onClick={onOpen} className="stuck ticket block w-full rounded-[1.4rem] p-5 text-left">
       <span className="flex items-center justify-between gap-3">
-        <span className="rounded-full bg-[var(--main)] px-3 py-1 text-[0.9rem] font-extrabold text-[var(--on-main)]">
+        <span className="min-w-0 rounded-full bg-[var(--main)] px-3 py-1 text-[0.9rem] font-extrabold text-[var(--on-main)]">
           {plan.label}
         </span>
         <Icon name="next" className="h-6 w-6" />
@@ -28,7 +28,7 @@ export function PlanTicket({ plan, them, look, onOpen }: { plan: Plan; them: str
       </span>
       <span className="mt-3 flex items-center">
         {plan.stops.map((stop, index) => (
-          <span key={stop.id} className={`w-[5.4rem] ${index > 0 ? "-ml-2.5" : "-ml-1"} ${index % 2 ? "tilt-b" : "tilt-a"}`}>
+          <span key={stop.id} className={`min-w-0 max-w-[5.4rem] flex-1 ${index > 0 ? "-ml-2.5" : "-ml-1"} ${index % 2 ? "tilt-b" : "tilt-a"}`}>
             <Sticker id={stop.id} look={look} />
           </span>
         ))}

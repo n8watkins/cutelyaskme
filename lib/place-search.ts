@@ -2,9 +2,9 @@
 // for parks and viewpoints. The old planner's two routes and the plan maker all
 // look things up through here. Server only.
 
-import { reserveTrackedApiCall } from "@/lib/api-budget";
+import { reserveTrackedApiCall, returnTrackedApiCall } from "@/lib/api-budget";
 import { trackApiUsage } from "@/lib/api-usage";
-import type { Search } from "@/lib/flow/plan";
+import type { Missed, Search } from "@/lib/flow/plan";
 import { haversineMiles, roughly, type LatLng } from "@/lib/geo";
 import { TIME_LIMIT_MS, USER_AGENT } from "@/lib/geocoder";
 import { toOpenSlots, type GooglePeriod } from "@/lib/hours";
@@ -115,6 +115,8 @@ export async function searchGoogle(search: GoogleSearch): Promise<Venue[] | "out
   if (search.until && !timeLeft(search.until)) return "failed";
   if (!(await reserveTrackedApiCall("places-search", search.userId))) return "out of budget";
 
+  /** Google only bills a search it answers. When our own time runs out we can't tell, so that one counts. */
+  let billed = false;
   try {
     const body: Record<string, unknown> = {
       textQuery: search.words,
@@ -145,6 +147,7 @@ export async function searchGoogle(search: GoogleSearch): Promise<Venue[] | "out
       body: JSON.stringify(body),
       signal: search.until ? AbortSignal.timeout(timeLeft(search.until)) : undefined,
     });
+    billed = response.ok;
     if (!response.ok) {
       logWarn({ event: "place_search_failed", reason: "refused", route: "google", status: response.status });
       return "failed";
@@ -159,8 +162,12 @@ export async function searchGoogle(search: GoogleSearch): Promise<Venue[] | "out
     return pool;
   } catch (error) {
     // Only the error's name: its message can quote what came back, addresses too.
-    logWarn({ event: "place_search_failed", reason: "unreachable", route: "google", error: safeCode((error as Error).name) });
+    const { name } = error as Error;
+    logWarn({ event: "place_search_failed", reason: "unreachable", route: "google", error: safeCode(name) });
+    billed ||= name === "TimeoutError";
     return "failed";
+  } finally {
+    if (!billed) await returnTrackedApiCall("places-search", search.userId);
   }
 }
 
@@ -344,15 +351,15 @@ const WHOLE_LIMIT_MS = 15_000;
 
 /**
  * Looks up everything a draft from lib/flow/plan.ts asks for. Never throws:
- * what couldn't be looked up is in `failed` and has no list in `places`. An
+ * what couldn't be looked up is in `missed` and has no list in `places`. An
  * empty list means we looked and nothing is there.
  */
 export async function lookUp(
   searches: readonly Search[],
   userId: string,
-): Promise<{ places: Record<string, Venue[]>; outOfBudget: boolean; failed: string[] }> {
+): Promise<{ places: Record<string, Venue[]>; missed: Missed }> {
   const places: Record<string, Venue[]> = {};
-  let outOfBudget = false;
+  const missed: Missed = {};
   const until = Date.now() + WHOLE_LIMIT_MS;
 
   const run = async (search: Search, servers?: string[]) => {
@@ -371,11 +378,11 @@ export async function lookUp(
             skipClosed: true,
             until,
           });
-    if (found === "out of budget") outOfBudget = true;
-    else if (Array.isArray(found)) {
+    if (Array.isArray(found)) {
       // Google only starts from the circle, so some of these can be far away.
       places[search.id] = found.filter((place) => haversineMiles(search.near, place) <= search.miles * 1.5);
-    }
+      delete missed[search.id];
+    } else missed[search.id] = found === "out of budget" ? "limit" : "failed";
     return found;
   };
 
@@ -404,5 +411,5 @@ export async function lookUp(
   };
   await Promise.all(Array.from({ length: AT_ONCE }, lane));
 
-  return { places, outOfBudget, failed: searches.map(({ id }) => id).filter((id) => !places[id]) };
+  return { places, missed };
 }

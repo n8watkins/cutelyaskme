@@ -26,6 +26,7 @@ vi.mock("@/lib/api-budget", () => ({
     state.reserved.push(call);
     return state.budgetAllowed;
   },
+  returnTrackedApiCall: async () => undefined,
 }));
 vi.mock("@/lib/api-usage", () => ({
   trackApiUsage: async (...call: unknown[]) => {

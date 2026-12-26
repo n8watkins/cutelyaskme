@@ -26,6 +26,15 @@ describe("Sentry scrubbers", () => {
     expect(event.exception?.values?.[0]?.value).toBe("no user [email]");
   });
 
+  it("leaves the key out of an invite's link", () => {
+    const link = "https://cutelyaskme.n8builds.dev/invite/0b2f6b0e-5d5b";
+    const event = scrubEvent({ type: undefined, transaction: "GET /invite/0b2f6b0e-5d5b", request: { url: link } } as ErrorEvent);
+    const crumb = scrubBreadcrumb({ category: "navigation", data: { from: "/ask", to: "/invite/0b2f6b0e-5d5b" } });
+    expect(event.transaction).toBe("GET /invite/[token]");
+    expect(event.request?.url).toBe("https://cutelyaskme.n8builds.dev/invite/[token]");
+    expect(crumb?.data).toEqual({ from: "/ask", to: "/invite/[token]" });
+  });
+
   it("drops console breadcrumbs and query strings", () => {
     expect(scrubBreadcrumb({ category: "console", message: "anything" })).toBeNull();
     expect(scrubBreadcrumb({ category: "fetch", data: { url: "/api/x?token=1", method: "GET" } })?.data).toEqual({ url: "/api/x", method: "GET" });

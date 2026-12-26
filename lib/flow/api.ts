@@ -1,8 +1,8 @@
 import type { Area } from "../areas";
 import type { LatLng } from "../geo";
 import type { Choice } from "./plan";
-import type { Answer, Ask, AskerHalf, LeftOut, Plan } from "./types";
-import type { DateMode } from "./views";
+import type { Answer, Ask, AskerHalf } from "./types";
+import type { DateMode, Made } from "./views";
 
 // The screens' way to the server. What each route takes and gives is in
 // docs/ask-flow.md.
@@ -39,8 +39,8 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return answer as T;
 }
 
-export function sendAsk(ask: Ask, timeZone: string) {
-  return post<{ id: string; token: string }>("/api/asks", { ask, timeZone });
+export function sendAsk(ask: Ask, timeZone: string, id: string) {
+  return post<{ id: string; token: string }>("/api/asks", { ask, timeZone, id });
 }
 
 export function sendYes(token: string, answer: Answer) {
@@ -52,7 +52,7 @@ export function sendNo(token: string, note: string) {
 }
 
 export function makePlans(id: string, half: AskerHalf) {
-  return post<{ plans: Plan[]; leftOut: LeftOut[] }>(`/api/asks/${encodeURIComponent(id)}/plans`, { half });
+  return post<Made>(`/api/asks/${encodeURIComponent(id)}/plans`, { half });
 }
 
 export function setDate(id: string, choice: Choice, mode: DateMode) {

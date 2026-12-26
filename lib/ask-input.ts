@@ -3,6 +3,7 @@ import type { Area } from "./areas";
 import type { Choice } from "./flow/plan";
 import { daysBetween, isTimeKey, sortTimes, splitTime } from "./flow/times";
 import {
+  MAX_NOTE,
   MAX_PICKS,
   NEEDS,
   REACHES,
@@ -26,8 +27,9 @@ const MAX_BODY_BYTES = 8 * 1024;
 const MAX_TIMES = 3 * 7 * 4;
 export const MAX_DAYS_AHEAD = 60;
 const MAX_NAME = 40;
-const MAX_NOTE = 280;
 const MAX_LABEL = 80;
+/** What crypto.randomUUID() gives. */
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /** What the link sends back: an answer, or a no with whatever they said with it. */
 export type Reply = { answer: Answer } | { decline: true; note: string };
@@ -57,15 +59,17 @@ export async function readBody(request: Request): Promise<unknown> {
   }
 }
 
-export function parseNewAsk(body: unknown, now: Date): { ask: Ask; timeZone: string } | null {
-  const { ask, timeZone } = fieldsOf(body);
+/** `id` is the card's own, so the same card can't become two asks. */
+export function parseNewAsk(body: unknown, now: Date): { ask: Ask; timeZone: string; id?: string } | null {
+  const { ask, timeZone, id } = fieldsOf(body);
   if (typeof timeZone !== "string" || !isValidTimeZone(timeZone)) return null;
+  if (id !== undefined && (typeof id !== "string" || !UUID.test(id))) return null;
   const { to, from, look, times } = fieldsOf(ask);
   const toName = lineOf(to, MAX_NAME);
   const fromName = lineOf(from, MAX_NAME);
   const free = timesOf(times, dateKeyInTimeZone(now, timeZone)!);
   if (!toName || !fromName || !isLookId(look) || !free) return null;
-  return { ask: { to: toName, from: fromName, look, times: free }, timeZone };
+  return { ask: { to: toName, from: fromName, look, times: free }, timeZone, id };
 }
 
 export function parseToken(body: unknown): string | null {

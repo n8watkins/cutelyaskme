@@ -28,6 +28,8 @@ export const NEEDS = [
 export type Need = (typeof NEEDS)[number];
 
 export const MAX_PICKS = 5;
+/** Letters in a note. */
+export const MAX_NOTE = 280;
 
 /** The note as the asker writes it. */
 export type Ask = { to: string; from: string; look: LookId; times: TimeKey[] };
@@ -98,7 +100,7 @@ export type Plan = {
 /** Something they wanted that didn't make it into any plan, and why. */
 export type LeftOut = {
   id: string;
-  why: "time" | "season" | "needs" | "place" | "closed" | "failed" | "far" | "room";
+  why: "time" | "season" | "dark" | "light" | "needs" | "place" | "closed" | "failed" | "limit" | "far" | "room";
 };
 
 export type Wanted = { activity: Activity; from: From };

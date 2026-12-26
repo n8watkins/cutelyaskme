@@ -3,9 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { SEND_ASK_PATH } from "@/lib/auth-routes";
-import { Refused, sendAsk } from "@/lib/flow/api";
-import { ASK_DRAFT, startOver } from "./ask-draft";
-import { deviceZone, type Now } from "./hooks";
+import { Refused } from "@/lib/flow/api";
+import { ASK_DRAFT, sendCard, startOver } from "./ask-draft";
+import type { Now } from "./hooks";
 import { NewAsk } from "./NewAsk";
 
 /** /ask, for anyone. Signing in comes last, once there is something to send. */
@@ -29,7 +29,7 @@ export function LiveNewAsk({ guess, signedIn }: { guess: Now; signedIn: boolean 
       sendNote={signedIn ? undefined : "You sign in next, so the answer finds you."}
       onSend={async (ask) => {
         try {
-          const { id } = await sendAsk(ask, deviceZone());
+          const { id } = await sendCard(ask);
           sentBy.current = ask.from;
           router.push(`/ask/${id}`);
         } catch (error) {

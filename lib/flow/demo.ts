@@ -3,7 +3,8 @@ import { looksFor } from "../looks";
 import { draftPlans, finishPlans } from "./plan";
 import { samplePlaces } from "./sample-places";
 import { addDays, timeKey, weekday } from "./times";
-import type { Answer, Ask, AskerHalf, LeftOut, Plan, TimeKey } from "./types";
+import type { Answer, Ask, AskerHalf, TimeKey } from "./types";
+import type { Made } from "./views";
 
 // What the demo has in place of a server: the real plan maker, with a short
 // list of real places in Los Angeles where the app would search. Nothing leaves
@@ -11,13 +12,10 @@ import type { Answer, Ask, AskerHalf, LeftOut, Plan, TimeKey } from "./types";
 
 export const DEMO_ZONE = "America/Los_Angeles";
 
-export function demoPlans(
-  today: string,
-  half: AskerHalf,
-  answer: Answer,
-): { plans: Plan[]; leftOut: LeftOut[] } {
+export function demoPlans(today: string, half: AskerHalf, answer: Answer): Made {
   const draft = draftPlans({ today, timeZone: DEMO_ZONE, asker: half, asked: answer });
-  return finishPlans(draft, Object.fromEntries(draft.searches.map(({ id }) => [id, samplePlaces(id)])));
+  const places = Object.fromEntries(draft.searches.map(({ id }) => [id, samplePlaces(id)]));
+  return { ...finishPlans(draft, places), half, at: new Date().toISOString() };
 }
 
 const area = (label: string) => AREAS.find((entry) => entry.label === label)!;

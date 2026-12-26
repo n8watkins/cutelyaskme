@@ -316,6 +316,18 @@ describe.sequential("looking up an area", () => {
     });
   });
 
+  describe("when the database can't count along", () => {
+    it("asks nobody, and doesn't tell them they asked too often", async () => {
+      const asked = nobody();
+      await client.execute("alter table service_budgets rename to service_budgets_away");
+      const response = await ask({ q: "Pearl District" });
+      await client.execute("alter table service_budgets_away rename to service_budgets");
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({ message: "We couldn't look that up just now. Try again in a minute." });
+      expect(asked).toEqual([]);
+    });
+  });
+
   describe("who may ask", () => {
     const PEARL_DISTRICT = { q: "Pearl District" };
 

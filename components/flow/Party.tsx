@@ -2,6 +2,7 @@
 
 import type { CreateTypes } from "canvas-confetti";
 import { useEffect, useRef, useState } from "react";
+import { firstTime } from "./hooks";
 
 /**
  * Draws on the page itself. By default the library draws in a worker, and Safari can
@@ -22,16 +23,6 @@ export async function party(from: Element | null, amount = 90): Promise<void> {
     colors: ["#ff7aaa", "#ffdf7e", "#9fe0be", "#7cc8f5", "#ffffff"],
     zIndex: 60,
   });
-}
-
-function firstTime(key: string): boolean {
-  try {
-    if (localStorage.getItem(key)) return false;
-    localStorage.setItem(key, "1");
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /** Confetti where this is put. `true` is now, a key is only the first time this phone gets here. */

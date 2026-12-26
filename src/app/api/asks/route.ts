@@ -3,7 +3,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { parseNewAsk, readBody } from "@/lib/ask-input";
 import { createAsk } from "@/lib/asks";
 import { databaseErrorSummary, logError } from "@/lib/log";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { rateLimit } from "@/lib/rate-limit";
+
+const notSaved = (status: number) =>
+  NextResponse.json({ message: "We couldn't save your ask. Try again in a moment." }, { status });
 
 export async function POST(request: NextRequest) {
   const { userId } = await auth();
@@ -20,12 +23,14 @@ export async function POST(request: NextRequest) {
   }
 
   // One count for both kinds of invite, so this can't be a way around the older limit.
-  if (!(await checkRateLimit(`invites:${userId}`, 10, 60 * 60 * 1000))) {
+  const limit = await rateLimit(`invites:${userId}`, 10, 60 * 60 * 1000);
+  if (limit === "unknown") return notSaved(503);
+  if (limit === "too many") {
     return NextResponse.json({ message: "That's a lot of asks for one hour. Try again later." }, { status: 429 });
   }
 
   try {
-    return NextResponse.json(await createAsk(userId, read.ask, read.timeZone));
+    return NextResponse.json(await createAsk(userId, read.ask, read.timeZone, read.id));
   } catch (error) {
     logError({
       event: "ask_not_saved",
@@ -33,6 +38,6 @@ export async function POST(request: NextRequest) {
       route: "/api/asks",
       error: databaseErrorSummary(error),
     });
-    return NextResponse.json({ message: "We couldn't save your ask. Try again in a moment." }, { status: 500 });
+    return notSaved(500);
   }
 }

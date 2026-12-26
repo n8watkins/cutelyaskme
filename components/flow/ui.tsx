@@ -35,6 +35,11 @@ export function useArrival() {
   return heading;
 }
 
+/** For when what they tapped is gone afterwards: the keyboard goes on from the title of the screen it was on. */
+export function focusTitle(tapped: Element) {
+  tapped.closest(".passed")?.querySelector("h1")?.focus({ preventScroll: true });
+}
+
 type ScreenProps = {
   title: ReactNode;
   lead?: ReactNode;
@@ -50,7 +55,7 @@ export function Screen({ title, lead, step, onBack, foot, children }: ScreenProp
   const heading = useArrival();
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-[460px] flex-1 flex-col px-5">
-      <header className="flex h-16 shrink-0 items-center gap-3">
+      <header className="flow-head flex shrink-0 items-center gap-3">
         {onBack ? (
           <button
             type="button"
@@ -70,7 +75,7 @@ export function Screen({ title, lead, step, onBack, foot, children }: ScreenProp
           {title}
         </h1>
         {lead ? <p className="mt-2 text-[1.06rem] font-bold leading-snug text-[var(--soft)]">{lead}</p> : null}
-        <div className="mt-5 min-w-0 flex-1">{children}</div>
+        <div className="flow-body min-w-0 flex-1">{children}</div>
       </div>
       {foot ? <Foot>{foot}</Foot> : null}
     </div>
@@ -79,7 +84,7 @@ export function Screen({ title, lead, step, onBack, foot, children }: ScreenProp
 
 function Foot({ children }: { children: ReactNode }) {
   return (
-    <footer className="sticky bottom-0 z-20 -mx-5 px-5 pb-[max(1.15rem,env(safe-area-inset-bottom))] pt-3">
+    <footer className="flow-foot sticky bottom-0 z-20 -mx-5 px-5">
       <div aria-hidden className="foot-fade absolute inset-x-0 bottom-0 top-[-1.5rem] -z-10" />
       {children}
     </footer>
@@ -137,8 +142,8 @@ export function QuietButton({ className = "", ...props }: ComponentProps<"button
   );
 }
 
-/** Something to choose, on or off. */
-export function Pick({ on, className = "", children, ...props }: ComponentProps<"button"> & { on: boolean }) {
+/** Something to choose, on or off. Without either it's a button that does something. */
+export function Pick({ on, className = "", children, ...props }: ComponentProps<"button"> & { on?: boolean }) {
   return (
     <button
       type="button"

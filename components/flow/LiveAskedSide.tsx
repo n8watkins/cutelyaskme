@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { lookUpAreas, Refused, sendNo, sendYes } from "@/lib/flow/api";
 import type { AskedView } from "@/lib/flow/views";
 import type { LatLng } from "@/lib/geo";
@@ -11,12 +12,14 @@ import { useAddress, useFresh, type Now } from "./hooks";
 export function LiveAskedSide({ view, guess }: { view: AskedView; guess: Now }) {
   const router = useRouter();
   const link = useAddress(`/invite/${view.token}`);
-  // "The plan shows up right here."
-  useFresh(view.state === "sent");
+  const [answered, setAnswered] = useState(false);
+  // "The plan shows up right here", and so does calling it off.
+  useFresh(view.state === "sent" || view.state === "set", answered && view.state === "open");
 
   const send = async (reply: Promise<unknown>) => {
     try {
       await reply;
+      setAnswered(true);
     } catch (error) {
       // Answered already, on another phone or with a second tap: show where it is now.
       if (error instanceof Refused && error.status === 409) router.refresh();

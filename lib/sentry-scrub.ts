@@ -1,9 +1,9 @@
 // What Cutely Ask sends to Sentry, for the browser (error-reporting.ts) and the
 // Worker (worker/sentry.ts): the error, masked the way the logs mask it
-// (safeMessage), and the page path. No user, request body, cookies, headers or
-// query string, and no console output.
+// (safeMessage), and the page path without an invite's key. No user, request body,
+// cookies, headers or query string, and no console output.
 import type { Breadcrumb, ErrorEvent } from "@sentry/core";
-import { safeMessage } from "./log";
+import { safeMessage, withoutKey } from "./log";
 
 export function scrubEvent(event: ErrorEvent): ErrorEvent {
   delete event.user;
@@ -14,6 +14,7 @@ export function scrubEvent(event: ErrorEvent): ErrorEvent {
     delete event.request.query_string;
     if (event.request.url) event.request.url = withoutQuery(event.request.url);
   }
+  if (event.transaction) event.transaction = withoutKey(event.transaction);
   if (event.message) event.message = safeMessage(event.message);
   for (const exception of event.exception?.values ?? []) {
     if (exception.value) exception.value = safeMessage(exception.value);
@@ -33,5 +34,5 @@ export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
 }
 
 function withoutQuery(url: string): string {
-  return url.split(/[?#]/)[0] ?? "";
+  return withoutKey(url.split(/[?#]/)[0] ?? "");
 }

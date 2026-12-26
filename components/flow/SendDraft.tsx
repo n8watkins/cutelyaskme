@@ -2,9 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { sendAsk } from "@/lib/flow/api";
 import { nowIn } from "@/lib/flow/times";
-import { ASK_DRAFT, askFrom, lookOf, readAskDraft, startOver } from "./ask-draft";
+import { ASK_DRAFT, askFrom, lookOf, readAskDraft, sendCard, startOver } from "./ask-draft";
 import { deviceZone, readDraft, type Now } from "./hooks";
 import { Desk, MainButton, QuietButton, Screen } from "./ui";
 
@@ -16,7 +15,7 @@ async function sendWhatsWritten(): Promise<string> {
   const draft = readDraft(ASK_DRAFT, readAskDraft);
   const ask = draft && askFrom(draft, nowIn(deviceZone()));
   if (!ask) return "/ask";
-  const { id } = await sendAsk(ask, deviceZone());
+  const { id } = await sendCard(ask);
   startOver(ask.from);
   return `/ask/${id}`;
 }

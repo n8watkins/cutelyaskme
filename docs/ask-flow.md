@@ -33,6 +33,13 @@ asker picks one of those. When no plan fits, the asker can go further or change 
 ideas, and hears why each idea was left out. When the maps didn't answer for one of
 them, "Look for places again" tries once more with the same answers.
 
+When every day they picked goes by without a date, both pages say so and lead to a new
+ask. Nothing is stored for that: `isLate` in `lib/asks.ts` works it out.
+
+Every screen has its own address (`#picks`, `#plan-2`), so the phone's back button goes
+one screen back instead of leaving (`useSteps` in `components/flow/hooks.ts`). What's
+filled in stays on that phone until it's sent, changes to a plan included (`useDraft`).
+
 After the date it's a memory. `/ask/[id]` sends its asker on to `/plan/[id]`, where
 the photos and the scrapbook are. The asked person's link offers "Keep it, with
 photos", which puts the same page in their account once they sign in.
@@ -55,7 +62,11 @@ photos", which puts the same page in their account once they sign in.
   the link shows the asked person's picks back, and nothing else about them.
 - A surprise shows the asked person when and where to be, and the rest once the date
   starts.
-- Logs never carry a name, a token, an area or a note.
+- The app's own log lines and error reports never carry a name, a token, an area or a
+  note. Cloudflare's request log is separate: it keeps the address of every request, and
+  an invite's link is an address. Whoever can open the Cloudflare account can read it.
+  `"logs": { "invocation_logs": false }` under `observability` in `wrangler.jsonc` turns
+  it off.
 
 ## What we store
 
@@ -68,13 +79,13 @@ hold the types in `lib/flow/types.ts`.
 | `from_name` | What the asker calls themselves on the card |
 | `look` | An id from `lib/looks.ts` |
 | `times` | `TimeKey[]`, the times on the card |
-| `timezone` | IANA zone all the times are read in |
+| `timezone` | IANA zone all the times are read in. At first the one of the phone that wrote the card, and from the first plans on the one where they meet (`lib/place-zone.ts`) |
 | `answer` | `Answer`. `area` is only the square they come from, and is removed once the date is set |
 | `answered_at`, `answered_by` | `answered_by` is their user id when they were signed in |
 | `declined_at`, `decline_note` | A no, and what they said with it |
 | `half` | `AskerHalf` |
 | `plans` | `{ plans: Plan[], leftOut: LeftOut[] }`, places included. Removed once the date is set |
-| `planned_at` | When the plans were made |
+| `planned_at` | When the plans were made. The asker's page goes by it when it has old and new ones at once, after going back or in a second tab |
 | `chosen` | `{ plan: Plan, mode }`, the plan that became the date, as both of them see it, without the places that weren't picked |
 
 The `invites` row works as before, with these meanings for a new ask:
@@ -97,12 +108,14 @@ weeks of four parts a day, and nothing more than 60 days ahead.
 
 | Route | Who | Body | Answers |
 |---|---|---|---|
-| `POST /api/asks` | Signed in | `{ ask: Ask, timeZone }` | `{ id, token }` |
+| `POST /api/asks` | Signed in | `{ ask: Ask, timeZone, id }` | `{ id, token }` |
 | `POST /api/asks/reply` | Anyone with the link, except the asker | `{ token, answer: Answer }` or `{ token, decline: true, note }` | `{ ok: true }` |
-| `POST /api/asks/[id]/plans` | The asker | `{ half: AskerHalf }` | `{ plans, leftOut }` |
+| `POST /api/asks/[id]/plans` | The asker | `{ half: AskerHalf }` | `{ plans, leftOut, half, at }`, with `half` as it was saved and `at` from `planned_at` |
 | `POST /api/asks/[id]/date` | The asker | `{ choice: Choice, mode: "share" \| "surprise" }` | `{ planId }` |
 | `POST /api/areas` | Signed in, or with the token of an ask that is still open | `{ q }` or `{ lat, lng }`, and `token` | `{ areas: Area[] }` |
 
+- `id` is the card's own, a UUID the browser makes when the card is first sent. The same
+  card sent again, because the first answer got lost on the way, gives the same link.
 - A reply counts once. After that, and once the date is set, the answer is 409.
 - Days that are over are left out of the times, because midnight can pass while
   someone is choosing. Only a list with nothing left is refused.
@@ -128,8 +141,16 @@ The whole look-up gets 15 seconds, and each request at most 8 of those. What isn
 back by then is left out as `failed`, and the plans are made from the rest.
 
 An idea that made it into no plan comes back in `leftOut` with a reason: wrong `time`
-or `season`, against their `needs`, no `place` nearby, only places that are `closed`
-or too `far`, no `room` in the evening, or a look-up that `failed`.
+or `season`, too `dark` or still too `light` by then, against their `needs`, no `place`
+nearby, only places that are `closed` or too `far`, no `room` in the evening, a look-up
+that `failed`, or no look-ups left until tomorrow (`limit`).
+
+The sticker sheet goes by the same rules (`lib/flow/sheet.ts`), so on a December evening
+it has no picnic. Where they'll meet isn't known yet at that point, so it uses the sun over
+Los Angeles.
+
+Each search counts against the day's limits (`lib/api-limits.ts`) before it's made. One
+that Google turns away costs nothing, so it's given back. One that takes too long isn't.
 
 Typing an area looks through the list in `lib/areas.ts` first, in the browser. That
 list is around Los Angeles, so below its matches there's always a way to look

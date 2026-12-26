@@ -5,8 +5,8 @@ import { isStillToCome, planAsRows } from "./ask-plan";
 import { db, getDbClient } from "./db";
 import { asks, datePlans, invites, planStops } from "./db/schema";
 import type { Answer, Ask, AskerHalf, LeftOut, Plan } from "./flow/types";
-import { nowIn } from "./flow/times";
-import { dateView, isOver, type AskedView, type AskerView, type DateMode } from "./flow/views";
+import { isAhead, nowIn } from "./flow/times";
+import { dateView, isOver, type AskedView, type AskerView, type DateMode, type Made } from "./flow/views";
 import { databaseErrorSummary } from "./log";
 import { enqueueInviteNotification, enqueuePlanNotifications } from "./notification-outbox";
 
@@ -20,21 +20,42 @@ export type SavedAsk = {
   plan: { id: string; canceledAt: string | null } | null;
 };
 
+/**
+ * The card's own id keeps it one ask, however often it's sent: the answer to the first
+ * try can get lost on the way.
+ */
 export async function createAsk(
   senderId: string,
   ask: Ask,
   timeZone: string,
+  cardId: string = crypto.randomUUID(),
 ): Promise<{ id: string; token: string }> {
-  const id = crypto.randomUUID();
-  const token = crypto.randomUUID();
-  await db.transaction(async (tx) => {
+  let made = { id: cardId, token: crypto.randomUUID() };
+  await allOrNothing(async (transaction) => {
+    const { rows } = await transaction.execute({
+      sql: "SELECT token, sender_id FROM invites WHERE id = ?",
+      args: [cardId],
+    });
+    if (rows[0]?.sender_id === senderId) {
+      made = { id: cardId, token: String(rows[0].token) };
+      return false;
+    }
+    // Sent before from another account on the same phone.
+    if (rows[0]) made = { ...made, id: crypto.randomUUID() };
     // No email address: the asker sends the link themselves.
-    await tx.insert(invites).values({ id, token, senderId, recipientName: ask.to, recipientEmail: "" });
-    await tx
-      .insert(asks)
-      .values({ inviteId: id, fromName: ask.from, look: ask.look, times: ask.times, timezone: timeZone });
+    await transaction.execute(
+      statement(db.insert(invites).values({ ...made, senderId, recipientName: ask.to, recipientEmail: "" })),
+    );
+    await transaction.execute(
+      statement(
+        db
+          .insert(asks)
+          .values({ inviteId: made.id, fromName: ask.from, look: ask.look, times: ask.times, timezone: timeZone }),
+      ),
+    );
+    return true;
   });
-  return { id, token };
+  return made;
 }
 
 export function findAsk(id: string): Promise<SavedAsk | null> {
@@ -83,6 +104,12 @@ export function askState({
   return ask.answeredAt ? "yes" : "waiting";
 }
 
+/** They said yes, but every time they picked went by before it was a date. */
+function isLate({ answer, timezone }: Pick<SavedAsk["ask"], "answer" | "timezone">, now: Date): boolean {
+  const { today, minute } = nowIn(timezone, now);
+  return !!answer && !answer.times.some((time) => isAhead(time, today, minute));
+}
+
 /** Its date has been. From then on it's a memory, and lives on the plan page. */
 export function isMemory(saved: SavedAsk, now: Date): boolean {
   const { chosen, timezone } = saved.ask;
@@ -91,7 +118,7 @@ export function isMemory(saved: SavedAsk, now: Date): boolean {
 }
 
 /** Everything someone asked, and everything they answered while signed in, newest first. */
-export async function listAsks(userId: string) {
+export async function listAsks(userId: string, now = new Date()) {
   const rows = await db
     .select({
       invite: {
@@ -106,6 +133,8 @@ export async function listAsks(userId: string) {
         look: asks.look,
         answeredAt: asks.answeredAt,
         declinedAt: asks.declinedAt,
+        answer: asks.answer,
+        timezone: asks.timezone,
       },
       plan: { id: datePlans.id, canceledAt: datePlans.canceledAt },
     })
@@ -114,15 +143,18 @@ export async function listAsks(userId: string) {
     .leftJoin(datePlans, eq(datePlans.inviteId, asks.inviteId))
     .where(or(eq(invites.senderId, userId), eq(asks.answeredBy, userId)))
     .orderBy(desc(invites.createdAt));
-  return rows.map(({ invite, ask, plan }) => ({
-    id: invite.id,
-    token: invite.token,
-    to: invite.recipientName,
-    from: ask.fromName,
-    look: ask.look,
-    mine: invite.senderId === userId,
-    state: askState({ invite, ask, plan }),
-  }));
+  return rows.map(({ invite, ask, plan }) => {
+    const state = askState({ invite, ask, plan });
+    return {
+      id: invite.id,
+      token: invite.token,
+      to: invite.recipientName,
+      from: ask.fromName,
+      look: ask.look,
+      mine: invite.senderId === userId,
+      state: state === "yes" && isLate(ask, now) ? ("late" as const) : state,
+    };
+  });
 }
 
 /** What to tell an asker who wants to plan when there is nothing to plan. */
@@ -136,7 +168,7 @@ export const CANNOT_PLAN = {
 } as const satisfies Record<Exclude<AskerView["state"], "yes"> | "late" | "apart", string>;
 
 /** Everything the asker's page shows. */
-export function askerView(saved: SavedAsk): AskerView {
+export function askerView(saved: SavedAsk, now: Date): AskerView {
   const { invite, ask, plan } = saved;
   const state = askState(saved);
   return {
@@ -147,17 +179,26 @@ export function askerView(saved: SavedAsk): AskerView {
     state,
     note: ask.declineNote ?? "",
     answer: ask.answer && withoutArea(ask.answer),
-    half: ask.half,
-    made: state === "yes" ? ask.plans : null,
+    made: state === "yes" ? madeOf(ask, now) : null,
     date: ask.chosen && dateView(ask.chosen.plan, "asker", ask.chosen.mode),
     planId: plan?.id ?? null,
   };
 }
 
+/** A new day has new look-ups, so what had to wait for them can be looked up again. */
+function madeOf({ plans, half, plannedAt: at }: SavedAsk["ask"], now: Date): Made | null {
+  if (!plans || !half || !at) return null;
+  const day = (time: string) => time.slice(0, "2027-01-02".length);
+  const isNew = day(at) === day(now.toISOString());
+  const leftOut = plans.leftOut.map((left) => (left.why === "limit" && !isNew ? { ...left, why: "failed" as const } : left));
+  return { plans: plans.plans, leftOut, half, at };
+}
+
 /** Everything the link shows. */
 export function askedView(saved: SavedAsk, now: Date): AskedView {
   const { invite, ask } = saved;
-  const state = ({ waiting: "open", no: "no", yes: "sent", set: "set", off: "off" } as const)[askState(saved)];
+  const yes = isLate(ask, now) ? "late" : "sent";
+  const state = ({ waiting: "open", no: "no", yes, set: "set", off: "off" } as const)[askState(saved)];
   // A surprise is over once the date starts. One that was called off is kept.
   const started = state === "set" && !!ask.chosen && !isStillToCome(ask.chosen.plan, ask.timezone, now);
   return {
@@ -212,20 +253,23 @@ export function saveReply(inviteId: string, reply: Reply, userId: string | null)
   });
 }
 
-/** Keeps the plans, in place of any older ones. False once the date is set. */
-export function savePlans(
+/** Keeps the plans, in place of any older ones, and the clock they go by. Null once the date is set. */
+export async function savePlans(
   inviteId: string,
   half: AskerHalf,
-  made: { plans: Plan[]; leftOut: LeftOut[] },
-): Promise<boolean> {
-  return allOrNothing(async (transaction) => {
-    const saved = await transaction.execute({
-      sql: `UPDATE asks SET half = ?, plans = ?, planned_at = ?
+  { plans, leftOut }: { plans: Plan[]; leftOut: LeftOut[] },
+  timeZone: string,
+): Promise<Made | null> {
+  const at = new Date().toISOString();
+  const saved = await allOrNothing(async (transaction) => {
+    const kept = await transaction.execute({
+      sql: `UPDATE asks SET half = ?, plans = ?, planned_at = ?, timezone = ?
         WHERE invite_id = ? AND answered_at IS NOT NULL AND ${IS_PENDING}`,
-      args: [JSON.stringify(half), JSON.stringify(made), new Date().toISOString(), inviteId],
+      args: [JSON.stringify(half), JSON.stringify({ plans, leftOut }), at, timeZone, inviteId],
     });
-    return saved.rowsAffected === 1;
+    return kept.rowsAffected === 1;
   });
+  return saved ? { plans, leftOut, half, at } : null;
 }
 
 /**
@@ -319,8 +363,9 @@ async function startWriting(attempt = 1): Promise<Transaction> {
   try {
     return await getDbClient().transaction("write");
   } catch (error) {
-    if (attempt === 5 || (error as { code?: unknown }).code !== "SQLITE_BUSY") throw error;
-    await new Promise((resolve) => setTimeout(resolve, 50 * attempt));
+    if (attempt === 8 || (error as { code?: unknown }).code !== "SQLITE_BUSY") throw error;
+    // Not all at the same moment again.
+    await new Promise((resolve) => setTimeout(resolve, 50 * attempt * (0.5 + Math.random())));
     return startWriting(attempt + 1);
   }
 }
