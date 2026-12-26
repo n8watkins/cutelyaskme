@@ -133,7 +133,7 @@ describe.sequential("looking up an area", () => {
         addressdetails: "1",
         "accept-language": "en",
       });
-      expect(init.headers).toEqual({ "User-Agent": "CutelyAsk/1.0" });
+      expect(init.headers).toEqual({ "User-Agent": "CutelyAsk/1.0 (https://cutelyaskme.n8builds.dev)" });
     });
 
     it("asks about a name on the built-in list as well: that one was already in the browser", async () => {

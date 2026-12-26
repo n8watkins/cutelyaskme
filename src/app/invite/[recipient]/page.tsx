@@ -10,6 +10,7 @@ import { askedView, askState, findAskByToken } from "@/lib/asks";
 import { db } from "@/lib/db";
 import { invites } from "@/lib/db/schema";
 import { nowIn } from "@/lib/flow/times";
+import { withoutToken } from "@/lib/invite-token";
 import { getLook } from "@/lib/looks";
 import { sharePicture } from "@/lib/pictures";
 import { formatName, formatRecipientName } from "@/lib/planner-copy";
@@ -98,7 +99,8 @@ export default async function InvitePage({ params }: InvitePageProps) {
       .select({ recipientName: invites.recipientName, status: invites.status, token: invites.token, location: invites.location, senderAvatarSrc: invites.senderAvatarSrc })
       .from(invites)
       .where(eq(invites.token, recipient))
-      .limit(1);
+      .limit(1)
+      .catch(withoutToken);
 
     if (!invite) {
       return (

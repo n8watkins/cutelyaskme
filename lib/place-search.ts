@@ -9,13 +9,16 @@ import { haversineMiles, roughly, type LatLng } from "@/lib/geo";
 import { TIME_LIMIT_MS, USER_AGENT } from "@/lib/geocoder";
 import { toOpenSlots, type GooglePeriod } from "@/lib/hours";
 import { logWarn, safeCode } from "@/lib/log";
-import { cacheGet, cacheSet } from "@/lib/place-cache";
+import { cacheClaim, cacheGet, cacheRelease, cacheSet } from "@/lib/place-cache";
 import { METERS_PER_MILE } from "@/lib/route-legs";
 import { mapPriceLevel, type Venue } from "@/lib/venues";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 type Around = { center: LatLng; meters: number };
+
+/** How long one request may take: its own limit, or less when the whole look-up has to be done sooner. */
+const timeLeft = (until: number) => Math.max(0, Math.min(TIME_LIMIT_MS, until - Date.now()));
 
 // Google bills a search once, for the dearest field in this list. rating and
 // priceLevel already make it the Enterprise tier (1,000 free a month, then $35
@@ -83,11 +86,7 @@ function googleVenue(place: GooglePlace): Venue {
 /** Not closed for good, closed for now or still to open, as far as Google says. */
 const inBusiness = ({ businessStatus }: GooglePlace) => !businessStatus || businessStatus === "OPERATIONAL";
 
-/**
- * One Google search: from the cache if we have it, otherwise out of the day's
- * budget. A failure is never kept, so the next person to ask gets a new try.
- */
-export async function searchGoogle(search: {
+type GoogleSearch = {
   /** Has to name everything that changes the answer. */
   cacheKey: string;
   userId: string;
@@ -99,13 +98,21 @@ export async function searchGoogle(search: {
   /** The date plan this search is counted under. */
   planId?: string | null;
   skipClosed?: boolean;
-  timeLimitMs?: number;
-}): Promise<Venue[] | "out of budget" | "failed"> {
+  /** When the whole look-up has to be done. The old planner waits as long as it takes. */
+  until?: number;
+};
+
+/**
+ * One Google search: from the cache if we have it, otherwise out of the day's
+ * budget. A failure is never kept, so the next person to ask gets a new try.
+ */
+export async function searchGoogle(search: GoogleSearch): Promise<Venue[] | "out of budget" | "failed"> {
   const cached = await cacheGet<Venue[]>(search.cacheKey);
   if (cached !== undefined) return cached;
 
   const apiKey = process.env.GOOGLE_PLACES_API_KEY;
   if (!apiKey) return "failed";
+  if (search.until && !timeLeft(search.until)) return "failed";
   if (!(await reserveTrackedApiCall("places-search", search.userId))) return "out of budget";
 
   try {
@@ -136,7 +143,7 @@ export async function searchGoogle(search: {
         "X-Goog-FieldMask": SEARCH_FIELD_MASK,
       },
       body: JSON.stringify(body),
-      signal: search.timeLimitMs ? AbortSignal.timeout(search.timeLimitMs) : undefined,
+      signal: search.until ? AbortSignal.timeout(timeLeft(search.until)) : undefined,
     });
     if (!response.ok) {
       logWarn({ event: "place_search_failed", reason: "refused", route: "google", status: response.status });
@@ -155,6 +162,25 @@ export async function searchGoogle(search: {
     logWarn({ event: "place_search_failed", reason: "unreachable", route: "google", error: safeCode((error as Error).name) });
     return "failed";
   }
+}
+
+/**
+ * The same, but nobody pays for it twice: a second tab, or a reload halfway, waits
+ * for the answer that's already on its way.
+ */
+async function searchGoogleOnce(search: GoogleSearch & { until: number }) {
+  const { cacheKey, until } = search;
+  let known = await cacheGet<Venue[]>(cacheKey);
+  // A claim runs out by itself, in case whoever has it never gets to the end.
+  while (known === undefined && !(await cacheClaim(cacheKey, TIME_LIMIT_MS + 2_000))) {
+    if (Date.now() >= until) return "failed";
+    await new Promise((done) => setTimeout(done, 500));
+    known = await cacheGet<Venue[]>(cacheKey);
+  }
+  if (known !== undefined) return known;
+  const found = await searchGoogle(search);
+  await cacheRelease(cacheKey);
+  return found;
 }
 
 // overpass-api.de 406s requests without a User-Agent and rate-limits bursts —
@@ -250,6 +276,7 @@ function bestOnTheMap(elements: MapElement[], center: LatLng): Venue[] {
 /**
  * One search on the open map, free but kept for a day all the same. A failure
  * is never kept: one bad answer used to make whole areas look empty for a day.
+ * "too slow" means that time ran out at the first of the servers it was given.
  */
 export async function searchOpenMap(search: {
   kind: string;
@@ -258,22 +285,26 @@ export async function searchOpenMap(search: {
   userId?: string;
   /** The date plan this search is counted under. */
   planId?: string | null;
-  timeLimitMs?: number;
-  /** Servers that already let us down. Skipped, and added to. */
-  down?: Set<string>;
-}): Promise<Venue[] | "out of budget" | "failed"> {
-  const { kind, around, down = new Set() } = search;
+  /** When the whole look-up has to be done. The old planner waits as long as it takes. */
+  until?: number;
+  /** Where to ask, in this order. A server that turns us away is taken out. */
+  servers?: string[];
+}): Promise<Venue[] | "out of budget" | "failed" | "too slow"> {
+  const { kind, around, until, servers = [...MAP_SERVERS] } = search;
   const { center, meters } = around;
   const cacheKey = `overpass:${kind}:${center.lat.toFixed(3)}:${center.lng.toFixed(3)}:r${meters}`;
   const cached = await cacheGet<Venue[]>(cacheKey);
   if (cached !== undefined) return cached;
 
-  for (const server of MAP_SERVERS.filter((url) => !down.has(url))) {
+  let partly: Venue[] | null = null;
+  while (servers.length > 0) {
+    if (until && !timeLeft(until)) break;
     // Never says no today: the open map has no daily limit in lib/api-limits.ts.
     if (search.userId && !(await reserveTrackedApiCall("overpass", search.userId))) return "out of budget";
+    const limit = until ? AbortSignal.timeout(timeLeft(until)) : undefined;
     try {
       void trackApiUsage("overpass", 1, search.planId);
-      const response = await fetch(server, {
+      const response = await fetch(servers[0], {
         method: "POST",
         headers: {
           "Content-Type": "application/x-www-form-urlencoded",
@@ -282,25 +313,34 @@ export async function searchOpenMap(search: {
           "User-Agent": USER_AGENT,
         },
         body: `data=${encodeURIComponent(mapQuery(kind, around))}`,
-        signal: search.timeLimitMs ? AbortSignal.timeout(search.timeLimitMs) : undefined,
+        signal: limit,
       });
-      const answer = response.ok ? ((await response.json()) as { elements: MapElement[]; remark?: string }) : null;
-      // A search that broke halfway still says 200, with a remark and what it had.
-      if (answer && !answer.remark?.includes("error")) {
-        const venues = bestOnTheMap(answer.elements, center);
-        await cacheSet(cacheKey, venues, DAY_MS);
-        return venues;
+      if (response.ok) {
+        const { elements, remark } = (await response.json()) as { elements: MapElement[]; remark?: string };
+        const venues = bestOnTheMap(elements, center);
+        if (!remark?.includes("error")) {
+          await cacheSet(cacheKey, venues, DAY_MS);
+          return venues;
+        }
+        // It broke halfway: still a 200, with a remark and what it had by then. That's
+        // better than nothing, but only when no other server has the whole answer.
+        if (venues.length > 0) partly = venues;
       }
       logWarn({ event: "place_search_failed", reason: "refused", route: "open_map", status: response.status });
     } catch (error) {
       logWarn({ event: "place_search_failed", reason: "unreachable", route: "open_map", error: safeCode((error as Error).name) });
+      // Our own time ran out. That can be this one search, so the server isn't down.
+      if (limit?.aborted) return partly ?? "too slow";
     }
-    down.add(server);
+    servers.shift();
   }
-  return "failed";
+  return partly ?? "failed";
 }
 
 const AT_ONCE = 4;
+
+/** How long someone waits for their plans. What isn't back by then is left out. */
+const WHOLE_LIMIT_MS = 15_000;
 
 /**
  * Looks up everything a draft from lib/flow/plan.ts asks for. Never throws:
@@ -313,37 +353,51 @@ export async function lookUp(
 ): Promise<{ places: Record<string, Venue[]>; outOfBudget: boolean; failed: string[] }> {
   const places: Record<string, Venue[]> = {};
   let outOfBudget = false;
-  const down = new Set<string>();
+  const until = Date.now() + WHOLE_LIMIT_MS;
 
-  const run = async (search: Search) => {
+  const run = async (search: Search, servers?: string[]) => {
     // Rounded, so that couples from the same parts of town share a search.
     const center = roughly(search.near);
     const miles = Math.ceil(search.miles);
     const around = { center, meters: Math.round(miles * METERS_PER_MILE) };
     const found =
       search.find.by === "map"
-        ? await searchOpenMap({ kind: search.find.kind, around, userId, timeLimitMs: TIME_LIMIT_MS, down })
-        : await searchGoogle({
+        ? await searchOpenMap({ kind: search.find.kind, around, userId, until, servers })
+        : await searchGoogleOnce({
             cacheKey: `gp-near:${search.words}:${center.lat},${center.lng}:${miles}mi`,
             userId,
             words: search.words,
             around,
             skipClosed: true,
-            timeLimitMs: TIME_LIMIT_MS,
+            until,
           });
     if (found === "out of budget") outOfBudget = true;
-    else if (found !== "failed") {
+    else if (Array.isArray(found)) {
       // Google only starts from the circle, so some of these can be far away.
       places[search.id] = found.filter((place) => haversineMiles(search.near, place) <= search.miles * 1.5);
     }
+    return found;
   };
 
-  const waiting = [
-    // The open map turns away bursts, so its searches go one after the other.
-    async () => {
-      for (const search of searches) if (search.find.by === "map") await run(search);
-    },
-    ...searches.filter((search) => search.find.by === "google").map((search) => () => run(search)),
+  // The open map turns away bursts, so its searches go one after the other. One that
+  // takes too long waits until the rest is done and then tries the other server.
+  const askTheMap = async () => {
+    const servers = [...MAP_SERVERS];
+    let line = searches.filter(({ find }) => find.by === "map");
+    for (let round = 0; round < MAP_SERVERS.length; round += 1) {
+      const slow: Search[] = [];
+      for (const search of line) {
+        if ((await run(search, servers)) !== "too slow") continue;
+        slow.push(search);
+        servers.push(servers.shift()!);
+      }
+      line = slow;
+    }
+  };
+
+  const waiting: (() => Promise<unknown>)[] = [
+    askTheMap,
+    ...searches.filter(({ find }) => find.by === "google").map((search) => () => run(search)),
   ];
   const lane = async () => {
     for (let next = waiting.shift(); next; next = waiting.shift()) await next();

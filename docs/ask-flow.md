@@ -119,6 +119,11 @@ weeks of four parts a day, and nothing more than 60 days ahead.
 than six searches for three plans. Parks and viewpoints come from the open map for
 free, and every search is kept for a day. Changing the start, swapping a place or
 dropping a stop costs nothing, because the other places are stored with the plan.
+Asking for the same plans twice at once, from a second tab or after a reload, waits
+for the searches that are already under way instead of paying again.
+
+The whole look-up gets 15 seconds, and each request at most 8 of those. What isn't
+back by then is left out as `failed`, and the plans are made from the rest.
 
 An idea that made it into no plan comes back in `leftOut` with a reason: wrong `time`
 or `season`, against their `needs`, no `place` nearby, only places that are `closed`

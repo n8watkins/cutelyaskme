@@ -27,6 +27,32 @@ describe("toOpenSlots", () => {
     expect(always.map(({ day }) => day)).toEqual([0, 1, 2, 3, 4, 5, 6]);
     expect(openBadge(always, 2, 180, 240).state).toBe("open"); // 3–4am
   });
+  it("gives every day its own hours when a place stays open for days", () => {
+    const allWeek = toOpenSlots([{ open: at(1, 0), close: at(6, 0) }]); // Monday to Friday, day and night
+    expect(allWeek.map(({ day }) => day)).toEqual([0, 1, 2, 3, 4]);
+    expect(openBadge(allWeek, 2, 180, 240).state).toBe("open");
+    expect(openBadge(allWeek, 5, 720, 780).state).toBe("closed");
+
+    const weekend = toOpenSlots([{ open: at(5, 6), close: at(0, 23) }]); // Friday 6 AM to Sunday 11 PM
+    expect([4, 5, 6, 0].map((day) => formatDayHours(weekend, day))).toEqual([
+      "6:00 AM – 12:00 AM",
+      "12:00 AM – 12:00 AM",
+      "12:00 AM – 11:00 PM",
+      "Closed",
+    ]);
+    // Midnight is no reason to go home.
+    expect(openAround(weekend, 5)).toEqual([{ start: -1080, end: 2820 }]);
+
+    // One hour a week to clean up.
+    const almostAlways = toOpenSlots([{ open: at(1, 10), close: at(1, 9) }]);
+    expect(daySlots(almostAlways, 0)).toEqual([{ start: 0, end: 540 }, { start: 600, end: 1440 }]);
+    expect(daySlots(almostAlways, 3)).toEqual([{ start: 0, end: 1440 }]);
+  });
+  it("has one day for a place that closes at midnight", () => {
+    expect(toOpenSlots([{ open: at(1, 0), close: at(2, 0) }])).toEqual([
+      { day: 0, start: "0000", end: "0000", is_overnight: true },
+    ]);
+  });
   it("has nothing to say without hours", () => {
     expect(toOpenSlots([])).toEqual([]);
   });
