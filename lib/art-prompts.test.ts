@@ -90,7 +90,7 @@ describe("the app's list of pictures", () => {
   });
 
   it("has a picture for a texted link in every look, and for the site", async () => {
-    const pictures = [SITE_PICTURE, ...LOOKS.flatMap(({ id }) => [sharePicture(id, "ask"), sharePicture(id, "date")])];
+    const pictures = [SITE_PICTURE.url, ...LOOKS.flatMap(({ id }) => [sharePicture(id, "ask"), sharePicture(id, "date")])];
     expect(readdirSync("public/art/share").map((file) => `/art/share/${file}`).sort()).toEqual(pictures.sort());
     for (const picture of pictures) {
       const { format, width, height } = await sharp(`public${picture}`).metadata();

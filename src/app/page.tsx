@@ -10,7 +10,8 @@ export const metadata: Metadata = {
   title: "Cutely Ask Me: ask cutely, meet in the middle",
   description:
     "Text them a card. They tap what sounds fun and when they're free, and you both get a real plan: a time, a place and a fair trip.",
-  openGraph: { images: [{ url: SITE_PICTURE, width: 1200, height: 630, alt: "Will you go on a date with me?" }] },
+  openGraph: { images: [SITE_PICTURE] },
+  twitter: { card: "summary_large_image", images: [SITE_PICTURE] },
 };
 
 export default async function Home() {
