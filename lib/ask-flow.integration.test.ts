@@ -509,6 +509,16 @@ describe.sequential("the plans", () => {
     });
   });
 
+  it("aren't made for two people in different cities, and nothing is spent on them", async () => {
+    const { id } = await answeredAsk();
+    const area = { label: "New York, New York", lat: 40.71, lng: -74.01 };
+    const { status, body } = await send(routes.plans, { half: { ...HALF, area } }, id);
+    expect(status).toBe(409);
+    expect(body.message).toContain("change where you're coming from");
+    expect(outside.lookUp).not.toHaveBeenCalled();
+    expect(await askerSees(id)).toMatchObject({ state: "yes", made: null });
+  });
+
   it("are the same for everyone who comes from the same few miles", async () => {
     const plansFrom = async (lat: number, lng: number) => {
       const { id } = await answeredAsk(null, {}, { area: { label: "Somewhere", lat, lng } });

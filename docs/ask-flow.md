@@ -107,6 +107,8 @@ weeks of four parts a day, and nothing more than 60 days ahead.
 - Days that are over are left out of the times, because midnight can pass while
   someone is choosing. Only a list with nothing left is refused.
 - `plans` may be asked for again while the date isn't set. It replaces the old ones.
+  When even the middle is more than two hours' drive for both, it answers 409 before
+  anything is looked up.
   A plan's id holds its time, so a choice from the old ones can't set another day.
 - `date` rebuilds the plan with `applyChoice`, so a browser can only pick what was
   on offer. In one transaction it creates `date_plans` and `plan_stops`, completes
@@ -129,9 +131,10 @@ An idea that made it into no plan comes back in `leftOut` with a reason: wrong `
 or `season`, against their `needs`, no `place` nearby, only places that are `closed`
 or too `far`, no `room` in the evening, or a look-up that `failed`.
 
-Typing an area looks through the list in `lib/areas.ts` first, in the browser. Only
-when it isn't there, and only when someone taps "Look up", does it ask
-OpenStreetMap, which allows one request a second and no search while you type.
+Typing an area looks through the list in `lib/areas.ts` first, in the browser. That
+list is around Los Angeles, so below its matches there's always a way to look
+somewhere else up. Only when someone taps that does it ask OpenStreetMap, which
+allows one request a second and no search while you type.
 
 ## The demo
 

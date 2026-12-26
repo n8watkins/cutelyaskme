@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AREAS, findAreas, nearestArea } from "./areas";
+import { AREAS, findAreas, isAroundLosAngeles, nearestArea } from "./areas";
 
 describe("areas", () => {
   it("are all somewhere around Los Angeles, once each", () => {
@@ -26,6 +26,11 @@ describe("areas", () => {
     // neighborhood when it isn't there. Half the addresses around here say Los Angeles.
     expect(AREAS.map((area) => area.label)).not.toContain("Los Angeles");
     expect(nearestArea(findAreas("los angeles")[0])?.label).toBe("Downtown LA");
+  });
+
+  it("are told apart from places elsewhere with the same name", () => {
+    expect(isAroundLosAngeles(findAreas("fairfax")[0])).toBe(true);
+    expect(isAroundLosAngeles({ label: "Fairfax", lat: 38.85, lng: -77.3 })).toBe(false);
   });
 
   it("name a point by the closest one, unless nothing is close", () => {

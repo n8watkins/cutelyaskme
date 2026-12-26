@@ -1,12 +1,12 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { findAreas, type Area } from "@/lib/areas";
+import { findAreas, isAroundLosAngeles, type Area } from "@/lib/areas";
 import { REACHES, type Reach } from "@/lib/flow/types";
 import { REACH_NAMES } from "@/lib/flow/words";
-import type { LatLng } from "@/lib/geo";
+import { haversineMiles, type LatLng } from "@/lib/geo";
 import { Icon } from "./icons";
-import { Pick, Radio } from "./ui";
+import { Pick, QuietButton, Radio } from "./ui";
 
 /** Finds areas that aren't on our own list. Left out in the demo. */
 export type AreaSearch = (query: { typed: string } | LatLng) => Promise<Area[]>;
@@ -38,12 +38,15 @@ export function AreaPicker({
   const [note, setNote] = useState<string | null>(null);
 
   if (value) {
+    const [name, ...city] = value.label.split(", ");
+    const around = isAroundLosAngeles(value) ? "Los Angeles area" : city.join(", ");
     return (
       <div className="paper flex min-h-14 items-center gap-3 rounded-lg py-2 pl-4 pr-2">
         <Icon name="pin" className="h-6 w-6 text-[var(--main)]" />
         <span className="min-w-0 flex-1">
           <span className="sr-only">{label}: </span>
-          <span className="block truncate text-lg font-black">{value.label}</span>
+          <span className="block truncate text-lg font-black leading-tight">{name}</span>
+          {around ? <span className="block truncate text-sm font-bold text-[var(--faint)]">{around}</span> : null}
         </span>
         <Pick
           on={false}
@@ -59,12 +62,15 @@ export function AreaPicker({
   }
 
   const words = typed.trim();
-  // Our own list answers with every letter. The free map behind `search` doesn't
-  // allow that, so anywhere else is looked up when they say so.
-  const known = findAreas(words);
-  const found = known.length > 0 ? known : lookedUp?.typed === words ? lookedUp.areas : [];
-  const enough = words.length >= 3 && found.length === 0;
-  const canLookUp = search && enough && lookedUp?.typed !== words;
+  // Our own list is around Los Angeles and answers with every letter. The free map
+  // behind `search` doesn't allow that, so anywhere else is looked up when they say
+  // so. That's always on offer: there's a Fairfax and a Glendale in other states too.
+  const near = findAreas(words);
+  const answer = lookedUp?.typed === words ? lookedUp.areas : null;
+  const elsewhere = answer?.filter((area) => near.every((known) => haversineMiles(known, area) > 3)) ?? [];
+  const enough = words.length >= 3;
+  const canLookUp = search && enough && !answer;
+  const nothing = enough && !canLookUp && elsewhere.length === 0 && (answer || near.length === 0);
 
   const choose = (area: Area) => {
     setTyped("");
@@ -121,7 +127,8 @@ export function AreaPicker({
           }}
           onKeyDown={(event) => {
             if (event.key !== "Enter") return;
-            if (found.length > 0) choose(found[0]);
+            const [first] = [...near, ...elsewhere];
+            if (first) choose(first);
             else if (canLookUp) lookUp();
           }}
           placeholder="Neighborhood or city"
@@ -134,16 +141,14 @@ export function AreaPicker({
         />
       </div>
 
-      {found.length > 0 ? (
-        <ul className="mt-4 flex flex-wrap gap-3">
-          {found.map((area) => (
-            <li key={`${area.label}${area.lat}`}>
-              <Pick on={false} onClick={() => choose(area)}>
-                {area.label}
-              </Pick>
-            </li>
-          ))}
-        </ul>
+      <Names title={search ? "Around Los Angeles" : null} areas={near} onPick={choose} />
+      <Names title={near.length > 0 ? "Somewhere else" : null} areas={elsewhere} onPick={choose} />
+      {canLookUp && near.length > 0 ? (
+        <div className="-ml-4 mt-2 w-fit">
+          <QuietButton disabled={looking === words} onClick={lookUp}>
+            {looking === words ? "Looking it up" : "Somewhere else? Look it up"}
+          </QuietButton>
+        </div>
       ) : canLookUp ? (
         <Pick on={false} className="mt-4 max-w-full" disabled={looking === words} onClick={lookUp}>
           <span className="truncate">{looking === words ? "Looking it up" : `Look up ${words}`}</span>
@@ -155,8 +160,30 @@ export function AreaPicker({
         </Pick>
       ) : null}
       <p aria-live="polite" className="mt-3 font-bold text-[var(--soft)] empty:mt-0">
-        {note ?? (enough && !canLookUp ? "We don't know that one. Try the nearest bigger place." : null)}
+        {note ??
+          (nothing
+            ? `We don't know ${near.length > 0 ? "another" : "that"} one. Try the nearest bigger place.`
+            : null)}
       </p>
+    </div>
+  );
+}
+
+/** Areas to choose from, with a title when there are two kinds. */
+function Names({ title, areas, onPick }: { title: string | null; areas: Area[]; onPick: (area: Area) => void }) {
+  if (areas.length === 0) return null;
+  return (
+    <div className="mt-4">
+      {title ? <h2 className="mb-2 font-black">{title}</h2> : null}
+      <ul className="flex flex-wrap gap-3">
+        {areas.map((area) => (
+          <li key={`${area.label}${area.lat}`}>
+            <Pick on={false} onClick={() => onPick(area)}>
+              {area.label}
+            </Pick>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -167,7 +194,7 @@ export function ReachPicker({ value, onChange }: { value: Reach; onChange: (reac
   return (
     <fieldset className="mt-8">
       <legend className="text-xl font-black">How far would you go?</legend>
-      <div className="mt-3 grid grid-cols-4 gap-2.5">
+      <div className="mt-3 grid grid-cols-4 gap-2.5 max-[350px]:grid-cols-2">
         {REACHES.map((reach) => (
           <Radio
             key={reach}

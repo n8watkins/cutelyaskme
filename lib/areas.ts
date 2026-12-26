@@ -192,6 +192,11 @@ export function findAreas(typed: string, limit = 5): Area[] {
   return [...starts, ...inside].slice(0, limit);
 }
 
+/** Whether it's one of our own, whose names don't say which city they're in. */
+export function isAroundLosAngeles({ label, lat }: Area): boolean {
+  return AREAS.some((area) => area.label === label && area.lat === lat);
+}
+
 /** The known area around a point, or null when none is within a few miles. */
 export function nearestArea(point: LatLng, withinMiles = 3): Area | null {
   let best: Area | null = null;
