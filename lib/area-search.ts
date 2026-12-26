@@ -10,6 +10,7 @@ import { db } from "@/lib/db";
 import { invites } from "@/lib/db/schema";
 import { roughly, type LatLng } from "@/lib/geo";
 import { askGeocoder, TIME_LIMIT_MS } from "@/lib/geocoder";
+import { withoutToken } from "@/lib/invite-token";
 import { logWarn, safeCode } from "@/lib/log";
 import { cacheGet, cacheSet } from "@/lib/place-cache";
 
@@ -93,6 +94,7 @@ export async function openInviteId(token: string): Promise<string | null> {
     .select({ id: invites.id })
     .from(invites)
     .where(and(eq(invites.token, token), eq(invites.status, "pending")))
-    .limit(1);
+    .limit(1)
+    .catch(withoutToken);
   return invite?.id ?? null;
 }

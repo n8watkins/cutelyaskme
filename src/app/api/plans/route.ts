@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { invites, datePlans, notificationJobs, planStops } from "@/lib/db/schema";
 import { and, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
+import { withoutToken } from "@/lib/invite-token";
 import { generateItinerary } from "@/lib/itinerary";
 import { mintPlanCapability } from "@/lib/plan-capability";
 import { planCapabilityCookieName } from "@/lib/plan-route-access";
@@ -63,7 +64,8 @@ export async function POST(request: NextRequest) {
     .select()
     .from(invites)
     .where(eq(invites.token, inviteToken))
-    .limit(1);
+    .limit(1)
+    .catch(withoutToken);
 
   if (!invite) {
     return NextResponse.json({ message: "Invite not found" }, { status: 404 });
