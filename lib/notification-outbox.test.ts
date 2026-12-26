@@ -3,6 +3,7 @@ import { rm } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  claimInviteNotificationJobs,
   claimNotificationJobs,
   enqueueInviteNotification,
   enqueuePlanNotifications,
@@ -111,6 +112,16 @@ describe("notification outbox", () => {
         targetId: "email",
         kind: "invite_created",
       }),
+    ]);
+  });
+
+  it("claims only the kind of invite email it is asked for", async () => {
+    await enqueueInviteNotification(client, "invite-1", "ask_answered");
+    await enqueueInviteNotification(client, "invite-2", "ask_declined");
+
+    expect(await claimInviteNotificationJobs(client, "invite-1", "ask_declined")).toEqual([]);
+    expect(await claimInviteNotificationJobs(client, "invite-1", "ask_answered")).toEqual([
+      expect.objectContaining({ planId: null, inviteId: "invite-1", kind: "ask_answered" }),
     ]);
   });
 
