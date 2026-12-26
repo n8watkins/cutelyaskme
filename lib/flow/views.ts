@@ -71,7 +71,7 @@ export function dateView(plan: Plan, who: "asker" | "asked", mode: DateMode): Da
     end: plan.end,
     near: plan.near,
     away: plan.trip?.[who] ?? null,
-    hints: hints(plan),
+    hints: hints(plan, secret),
     stops: secret
       ? null
       : plan.stops.map(({ id, start, end, hop, place }) => ({

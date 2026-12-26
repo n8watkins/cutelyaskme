@@ -29,7 +29,9 @@ describe("areas", () => {
   });
 
   it("are told apart from places elsewhere with the same name", () => {
-    expect(isAroundLosAngeles(findAreas("fairfax")[0])).toBe(true);
+    const [fairfax] = findAreas("fairfax");
+    expect(isAroundLosAngeles(fairfax)).toBe(true);
+    expect(isAroundLosAngeles({ ...fairfax, lat: fairfax.lat + 0.025, lng: fairfax.lng - 0.025 })).toBe(true);
     expect(isAroundLosAngeles({ label: "Fairfax", lat: 38.85, lng: -77.3 })).toBe(false);
   });
 
