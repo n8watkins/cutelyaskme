@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   cache: new Map<string, unknown>(),
+  claims: new Set<string>(),
   /** How many calls a service has for the day. No limit if it isn't in here. */
   budget: {} as Record<string, number>,
   reserved: [] as string[][],
@@ -14,6 +15,10 @@ vi.mock("@/lib/place-cache", () => ({
   cacheGet: async (key: string) => state.cache.get(key),
   cacheSet: async (key: string, value: unknown) => {
     state.cache.set(key, value);
+  },
+  cacheClaim: async (key: string) => !state.claims.has(key) && Boolean(state.claims.add(key)),
+  cacheRelease: async (key: string) => {
+    state.claims.delete(key);
   },
 }));
 vi.mock("@/lib/api-budget", () => ({
@@ -81,11 +86,39 @@ const onePark = () =>
   Response.json({ elements: [{ type: "node", id: 7, lat: MIDDLE.lat, lon: MIDDLE.lng, tags: { name: "Elm Park" } }] });
 const down = () => Response.json({}, { status: 503 });
 
+/** A clock the test winds itself. Requests give up by it as well. */
+function fakeClock() {
+  vi.useFakeTimers();
+  vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
+    const limit = new AbortController();
+    setTimeout(() => limit.abort(new DOMException("Too slow", "TimeoutError")), ms);
+    return limit.signal;
+  });
+}
+
+/** Answers after so many seconds, unless we gave up before that. */
+const after =
+  (seconds: number, answer: Answer): Answer =>
+  (words, init) =>
+    new Promise((done, giveUp) => {
+      setTimeout(() => done(answer(words, init)), seconds * 1000);
+      init.signal!.addEventListener("abort", () => giveUp(init.signal!.reason));
+    });
+
+/** Looks things up on the fake clock, and says how many seconds that took. */
+async function timed(searches: Search[]) {
+  const start = Date.now();
+  const looking = lookUp(searches, "sender-1").then((found) => ({ ...found, seconds: (Date.now() - start) / 1000 }));
+  await vi.advanceTimersByTimeAsync(60_000);
+  return looking;
+}
+
 describe.sequential("looking up places for a draft", () => {
   let warned: string[];
 
   beforeEach(() => {
     state.cache.clear();
+    state.claims.clear();
     state.budget = {};
     state.reserved = [];
     process.env.GOOGLE_PLACES_API_KEY = "test-key";
@@ -95,6 +128,7 @@ describe.sequential("looking up places for a draft", () => {
     });
   });
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -129,7 +163,7 @@ describe.sequential("looking up places for a draft", () => {
     expect(headers["X-Goog-FieldMask"]).toContain("places.regularOpeningHours,");
     expect(headers["X-Goog-FieldMask"]).toContain("places.businessStatus");
     expect(new URLSearchParams(sent[MAP].body as string).get("data")).toContain("(around:6437,34.06,-118.34)");
-    expect((sent[MAP].headers as Record<string, string>)["User-Agent"]).toBe("CutelyAsk/1.0");
+    expect((sent[MAP].headers as Record<string, string>)["User-Agent"]).toBe("CutelyAsk/1.0 (https://cutelyaskme.n8builds.dev)");
     expect(JSON.stringify(asked)).not.toContain("sender-1");
   });
 
@@ -160,6 +194,22 @@ describe.sequential("looking up places for a draft", () => {
     expect(second).toEqual(first);
     expect(asked).toHaveLength(2);
     expect(state.reserved).toHaveLength(2);
+  });
+
+  it("spends nothing twice when the same plans are asked for twice at once", async () => {
+    fakeClock();
+    const asked = mockServers({ google: after(1, oneOf), map: after(1, onePark) });
+    const searches = ["arcade", "karaoke", "bowling", "museum", "ramen"].map((id) => google(id));
+    const both = Promise.all([lookUp(searches, "sender-1"), lookUp(searches, "sender-1")]);
+    await vi.advanceTimersByTimeAsync(15_000);
+    const [first, second] = await both;
+    expect(first.failed).toEqual([]);
+    expect(second).toEqual(first);
+    expect(asked).toHaveLength(5);
+    expect(state.reserved).toHaveLength(5);
+
+    // Nobody is held up after that.
+    expect((await lookUp(searches, "sender-1")).failed).toEqual([]);
   });
 
   it("stops asking Google once the day's searches are used up, and says so", async () => {
@@ -222,6 +272,26 @@ describe.sequential("looking up places for a draft", () => {
     expect(found.failed).toEqual(["arcade", "picnic"]);
     expect(Object.keys(found.places)).toEqual(["karaoke"]);
     expect(limits).toEqual([8000, 8000, 8000, 8000]);
+  });
+
+  it("is done after fifteen seconds, and says what wasn't back by then", async () => {
+    fakeClock();
+    mockServers({ google: after(1, oneOf), map: after(6, onePark), mirror: after(6, onePark) });
+    const searches = [onMap("picnic"), onMap("view", "viewpoint"), onMap("stars", "stargazing"), google("arcade")];
+    const found = await timed(searches);
+    expect(found.seconds).toBe(15);
+    expect(Object.keys(found.places).sort()).toEqual(["arcade", "picnic", "view"]);
+    expect(found.failed).toEqual(["stars"]);
+  });
+
+  it("still uses what it has when the time is up", async () => {
+    fakeClock();
+    mockServers({ map: onePark });
+    await lookUp([onMap("stars", "stargazing")], "sender-1");
+    mockServers({ map: after(20, onePark), mirror: after(20, onePark) });
+    const found = await timed([onMap("picnic"), onMap("view", "viewpoint"), onMap("stars", "stargazing")]);
+    expect(found.seconds).toBe(15);
+    expect(Object.keys(found.places)).toEqual(["stars"]);
   });
 
   it("drops places too far away to be in the plan", async () => {
@@ -306,6 +376,26 @@ describe.sequential("looking up places for a draft", () => {
     expect(asked.map(({ server }) => server)).toEqual([MAP, MIRROR, MIRROR]);
   });
 
+  it("doesn't let one slow map search take the others with it", async () => {
+    fakeClock();
+    // Only viewpoints are looked for on beaches.
+    const slowView: Answer = (words, init) => after(words.includes("beach") ? 9 : 0.5, onePark)(words, init);
+    const asked = mockServers({ map: slowView, mirror: slowView });
+    const found = await timed([onMap("view", "viewpoint"), onMap("picnic"), onMap("stars", "stargazing")]);
+    expect(found.failed).toEqual(["view"]);
+    expect(Object.keys(found.places).sort()).toEqual(["picnic", "stars"]);
+    // Too slow isn't down: the others go on at the second server, and the slow one gets another try at the end.
+    expect(asked.map(({ server }) => server)).toEqual([MAP, MIRROR, MIRROR, MIRROR]);
+  });
+
+  it("finds everything at the second map server when the first is slow", async () => {
+    fakeClock();
+    mockServers({ map: after(20, onePark), mirror: after(0.5, onePark) });
+    const found = await timed([onMap("picnic"), onMap("view", "viewpoint")]);
+    expect(found.failed).toEqual([]);
+    expect(found.seconds).toBe(9);
+  });
+
   it("doesn't take the open map's word for it when the search broke halfway", async () => {
     const broke = () =>
       Response.json({ elements: [], remark: 'runtime error: Query timed out in "query" at line 1 after 16 seconds.' });
@@ -314,6 +404,15 @@ describe.sequential("looking up places for a draft", () => {
     expect(state.cache.size).toBe(0);
     mockServers({ map: broke, mirror: onePark });
     expect((await lookUp([onMap("picnic")], "sender-1")).places.picnic).toHaveLength(1);
+  });
+
+  it("makes do with half an answer when no other map server has the whole one, and doesn't keep it", async () => {
+    const half = async () => Response.json({ ...(await onePark().json()), remark: "runtime error: Query timed out" });
+    for (const order of [{ map: half, mirror: down }, { map: down, mirror: half }]) {
+      mockServers(order);
+      expect((await lookUp([onMap("picnic")], "sender-1")).places.picnic).toHaveLength(1);
+      expect(state.cache.size).toBe(0);
+    }
   });
 
   it("leaves the open map alone once both servers are down, but still uses what it has", async () => {

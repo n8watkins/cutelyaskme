@@ -38,18 +38,22 @@ export function toOpenSlots(periods: GooglePeriod[]): OpenSlot[] {
       is_overnight: false,
     }));
   }
-  return periods
-    .filter((p) => p.close)
-    .map((p) => {
-      const day = (p.open.day + 6) % 7;
-      const closeDay = (p.close!.day + 6) % 7;
-      return {
-        day,
-        start: `${pad(p.open.hour)}${pad(p.open.minute)}`,
-        end: `${pad(p.close!.hour)}${pad(p.close!.minute)}`,
-        is_overnight: closeDay !== day,
-      };
-    });
+  return periods.flatMap(({ open, close }) => {
+    if (!close) return [];
+    const day = (open.day + 6) % 7;
+    const start = `${pad(open.hour)}${pad(open.minute)}`;
+    const end = `${pad(close.hour)}${pad(close.minute)}`;
+    // How many midnights it's open for.
+    const nights = (close.day - open.day + 7) % 7 || (end <= start ? 7 : 0);
+    if (nights === 0 || (nights === 1 && end <= start)) return [{ day, start, end, is_overnight: nights > 0 }];
+    // Open for longer than a day, so every day of it gets its own hours.
+    return Array.from({ length: nights + 1 }, (_, i) => ({
+      day: (day + i) % 7,
+      start: i === 0 ? start : "0000",
+      end: i === nights ? end : "2400",
+      is_overnight: false,
+    })).filter((slot) => slot.start !== slot.end);
+  });
 }
 
 /** "2026-06-20" → day index (0=Mon). */

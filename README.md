@@ -1,20 +1,30 @@
 # cutelyask.me — Date Planner Mini-Site
 
-A two-sided "will you go on a date with me?" web app. The sender creates a
-personalized invite; the recipient accepts and picks the vibe (date, time,
-activities, food, dress code); the sender then picks the real venues, arranges
-the stops on a map, sets how long to spend at each, and shares it — with
-Google Calendar / `.ics` export.
+A two-sided "will you go on a date with me?" web app. You text someone a card.
+They say yes, tap what sounds fun and when they're free, and say roughly where
+they're coming from. You add your half, and up to three plans come back: a time,
+real places and a fair trip for both of you.
 
 ## How it works
 
-**Recipient flow** (`/invite/[recipient]` → `DatePlanner` wizard)
-A personalized ask with a dodging "No" button and confetti, then a wizard:
-**date → time → activities → food category → dress vibe → lock it in.** The
-recipient picks *what kind* of date — not specific venues.
+**The ask** (`/ask`, then `/ask/[id]` for whoever asked and `/invite/[token]` for
+whoever was asked)
+One link and two phones, and only the person asking needs an account.
+[`docs/ask-flow.md`](./docs/ask-flow.md) has every step, who sees what, what is
+stored and what a plan costs. To play both sides without an account, open `/demo`.
 
-**Sender flow** (`/plan/[id]` → `SenderPlanningView`)
-The sender sees what she chose, then:
+**Ideas, stickers and looks**
+[`lib/activities.ts`](./lib/activities.ts) lists the 151 date ideas, and
+[`lib/looks.ts`](./lib/looks.ts) the looks an ask can wear, seasons included. Every
+idea can have a sticker. The words that draw it in ChatGPT are in
+[`art/PROMPTS.md`](./art/PROMPTS.md), and `npm run art:import` puts the picture in
+the app ([`art/STYLE_GUIDE.md`](./art/STYLE_GUIDE.md)). An idea without one shows
+its emoji as a sticker.
+
+**The earlier planner** (`/send`, and invites made before the ask flow)
+It stays until the ask flow has proven itself, and nothing links to it anymore.
+The recipient picks what kind of date: **date → time → activities → food category →
+dress vibe → lock it in.** Then the sender, at `/plan/[id]`:
 - picks the real **venue** for each stop (Google Places for businesses on explicit
   per-stop searches, OpenStreetMap for parks / viewpoints / stargazing, or a
   hand-dropped **custom pin**), with hours/open-during-date badges and

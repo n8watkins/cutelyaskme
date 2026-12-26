@@ -49,6 +49,11 @@ export function tripTo(place: LatLng, asker: Side, asked: Side): Trip {
   return { asker: about(driveMinutes(asker.area, place)), asked: about(driveMinutes(asked.area, place)) };
 }
 
+/** Whether even the middle is over two hours away for both, as it is for people in different cities. */
+export function tooFarApart(asker: LatLng, asked: LatLng): boolean {
+  return driveMinutes(asker, asked) > 2 * 120;
+}
+
 export function hopBetween(from: LatLng, to: LatLng): Hop {
   if (haversineMiles(from, to) <= WALK_MILES) {
     return { minutes: Math.max(1, Math.round(fallbackLeg(from, to, "walk").durationSec / 60)), by: "walk" };

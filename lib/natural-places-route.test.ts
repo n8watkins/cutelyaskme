@@ -31,6 +31,7 @@ vi.mock("@/lib/api-usage", () => ({
     state.used.push(call);
   },
 }));
+vi.mock("@/lib/rate-limit", () => ({ checkRateLimit: async () => true }));
 
 import { GET } from "../src/app/api/natural-places/route";
 

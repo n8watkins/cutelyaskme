@@ -33,6 +33,7 @@
     "art:prompts": "node scripts/art.mjs prompts",
     "art:import": "node scripts/art.mjs import",
     "art:status": "node scripts/art.mjs status",
+    "art:share": "node scripts/art.mjs share",
     "release:check": "release-kit check && npm run lint && npm run typecheck && npm test && npm run build",
     "prepare": "git config core.hooksPath .githooks || true"
   },

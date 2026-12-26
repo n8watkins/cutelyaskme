@@ -59,5 +59,7 @@ export const NO_VENUE_ACTIVITIES = new Set(
 // Default minutes to spend at each stop type
 export const DEFAULT_STOP_DURATIONS: Record<string, number> = {
   ...Object.fromEntries(ACTIVITIES.map(({ name, minutes }) => [name, minutes])),
+  // The first planner has a button for two hours, and none for 2 h 15.
+  Movie: 120,
   __entree__: 75,
 };

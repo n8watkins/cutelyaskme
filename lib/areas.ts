@@ -165,6 +165,9 @@ const LOS_ANGELES: readonly (readonly [string, number, number])[] = [
 
 export const AREAS: readonly Area[] = LOS_ANGELES.map(([label, lat, lng]) => ({ label, lat, lng }));
 
+/** For someone who just types the city. Not one of AREAS, which name the part of town a place is in. */
+const WHOLE_CITY: Area = { label: "Los Angeles", lat: 34.052, lng: -118.244 };
+
 /** Small letters, no accents, no punctuation: "La Cañada" and "la canada" are the same place. */
 function plain(text: string): string {
   return text
@@ -181,12 +184,17 @@ export function findAreas(typed: string, limit = 5): Area[] {
   if (!wanted) return [];
   const starts: Area[] = [];
   const inside: Area[] = [];
-  for (const area of AREAS) {
+  for (const area of [WHOLE_CITY, ...AREAS]) {
     const name = plain(area.label);
     if (name.startsWith(wanted)) starts.push(area);
     else if (name.includes(` ${wanted}`)) inside.push(area);
   }
   return [...starts, ...inside].slice(0, limit);
+}
+
+/** Whether it's one of our own, whose names don't say which city they're in. */
+export function isAroundLosAngeles({ label, lat }: Area): boolean {
+  return AREAS.some((area) => area.label === label && area.lat === lat);
 }
 
 /** The known area around a point, or null when none is within a few miles. */
