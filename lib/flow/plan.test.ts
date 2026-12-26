@@ -309,6 +309,13 @@ describe("somewhere in between", () => {
     expect(haversineMiles(middle, SILVER_LAKE)).toBeCloseTo(haversineMiles(middle, SANTA_MONICA), 1);
   });
 
+  it("has dinner before the things people do late", () => {
+    const { plans } = plansFor(
+      input({ asker: { picks: ["karaoke"] }, asked: { picks: ["karaoke", "ramen"] }, offered: [SAT_EVENING] }),
+    );
+    expect(plans[0].stops.map((stop) => stop.id).slice(0, 2)).toEqual(["ramen", "karaoke"]);
+  });
+
   it("says where it is the way people there would", () => {
     const around = (lat: number, lng: number, address: string) => {
       const given = input();

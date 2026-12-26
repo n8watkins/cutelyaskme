@@ -132,7 +132,7 @@ function Play({ intro, next }: DemoProps) {
         planId: null,
       }}
       newAskHref={null}
-      leftOutNote="This demo only knows a few hundred places. The real app looks everywhere."
+      leftOutNote="This demo only knows about 200 places. The real app looks everywhere."
       api={{
         plan: async (half) => {
           await new Promise((done) => setTimeout(done, THINKING));

@@ -142,6 +142,8 @@ function orderScore(stops: readonly Wanted[], starts: readonly number[]): number
       const dinner = start >= 17 * 60 + 30 && start <= 20 * 60 + 30;
       if (lunch || dinner) score += 1;
       if (activity.cost === 3 && index < stops.length - 1) score -= 0.5;
+      // Karaoke or a band comes after dinner, not before it.
+      if (stops.slice(0, index).some((stop) => !stop.activity.parts.includes("afternoon"))) score -= 0.5;
     }
     // Something sweet or a drink belongs at the end, except the first coffee of the day.
     if (activity.slot === "treat" && stops.length > 1) {
