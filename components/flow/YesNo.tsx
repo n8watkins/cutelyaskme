@@ -6,8 +6,9 @@ import { party } from "./Party";
 
 /** Room to keep between No and everything else, in pixels. */
 const GAP = 14;
-/** How far it leans, in degrees, and what its corners need above and below for that. */
+/** How far it leans, in degrees, and what its corners need beside it and above and below for that. */
 const LEAN = 4;
+const SIDES = 2;
 const CORNERS = 8;
 
 type Box = { x: number; y: number; width: number; height: number };
@@ -20,12 +21,12 @@ function touches(a: Box, b: Box) {
 
 /** Somewhere else in the box: not on Yes, and not where it already is. */
 function escape(room: { width: number; height: number }, yes: Box, no: Box): { x: number; y: number } {
-  const maxX = Math.max(0, room.width - no.width);
+  const maxX = Math.max(SIDES, room.width - no.width - SIDES);
   const maxY = Math.max(CORNERS, room.height - no.height - CORNERS);
-  let best = { x: no.x > maxX / 2 ? 0 : maxX, y: no.y > maxY / 2 ? CORNERS : maxY };
+  let best = { x: no.x > maxX / 2 ? SIDES : maxX, y: no.y > maxY / 2 ? CORNERS : maxY };
   let farthest = 0;
   for (let attempt = 0; attempt < 120; attempt += 1) {
-    const spot = { x: Math.random() * maxX, y: CORNERS + Math.random() * (maxY - CORNERS) };
+    const spot = { x: SIDES + Math.random() * (maxX - SIDES), y: CORNERS + Math.random() * (maxY - CORNERS) };
     if (touches({ ...no, ...spot }, yes)) continue;
     const far = Math.hypot(spot.x - no.x, spot.y - no.y);
     if (far > farthest) {
