@@ -38,10 +38,11 @@ describe("saying it", () => {
     expect(at(930, 990)).toBeNull();
   });
 
-  it("never names a place or an idea in a hint about a surprise", () => {
+  it("says what to wear to a surprise, and never names a place or an idea", () => {
     for (const activity of ACTIVITIES) {
-      const said = hints({ stops: [{ id: activity.id }] } as Parameters<typeof hints>[0]).join(" ").toLowerCase();
-      expect(said).not.toContain(activity.name.toLowerCase());
+      const said = hints({ stops: [{ id: activity.id }] } as Parameters<typeof hints>[0], true);
+      expect(said[0], activity.id).toMatch(/^Wear /);
+      expect(said.join(" ").toLowerCase()).not.toContain(activity.name.toLowerCase());
     }
   });
 });

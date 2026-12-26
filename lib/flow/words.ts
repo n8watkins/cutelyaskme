@@ -125,12 +125,13 @@ export function costText(upTo: number | null): string {
   return `Up to about $${upTo} each`;
 }
 
-/** What to wear or bring, without giving the places away. */
-export function hints(plan: Pick<Plan, "stops">): string[] {
+/** What to wear or bring, without giving the places away. Someone who can't see the places always hears what to wear. */
+export function hints(plan: Pick<Plan, "stops">, secret: boolean): string[] {
   const ideas = plan.stops.flatMap((stop) => getActivity(stop.id) ?? []);
   const found: string[] = [];
   if (ideas.some((idea) => idea.energy === 3)) found.push("Wear something you can move in");
   else if (ideas.some((idea) => idea.energy === 2)) found.push("Wear shoes you like walking in");
+  else if (secret) found.push("Wear whatever you feel good in");
   if (ideas.some((idea) => idea.setting === "out")) found.push("Bring a layer, some of it is outside");
   if (ideas.some((idea) => idea.slot === "meal")) found.push("Come hungry");
   return found;
