@@ -1,6 +1,6 @@
 import { auth, currentUser } from "@clerk/nextjs/server";
 import { db } from "@/lib/db";
-import { invites, datePlans, notificationJobs, planStops } from "@/lib/db/schema";
+import { asks, invites, datePlans, notificationJobs, planStops } from "@/lib/db/schema";
 import { and, eq } from "drizzle-orm";
 import { NextRequest, NextResponse } from "next/server";
 import { generateItinerary } from "@/lib/itinerary";
@@ -67,6 +67,16 @@ export async function POST(request: NextRequest) {
 
   if (!invite) {
     return NextResponse.json({ message: "Invite not found" }, { status: 404 });
+  }
+
+  // An ask is answered with /api/asks/reply, and the asker makes the plan.
+  const [ask] = await db
+    .select({ inviteId: asks.inviteId })
+    .from(asks)
+    .where(eq(asks.inviteId, invite.id))
+    .limit(1);
+  if (ask) {
+    return NextResponse.json({ message: "This ask is answered on its own page" }, { status: 409 });
   }
 
   // Fast-path exit to avoid wasting work on a definitely-completed invite.
