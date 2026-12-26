@@ -1,6 +1,5 @@
-// The date ideas on the landing page: what a visitor swipes, what lands on
-// their island, and what POST /api/wishes is allowed to store. Ids are saved in
-// the database, so rename labels freely but never an id.
+// The date ideas in the 3D island concept (/concepts/island): what a visitor
+// swipes and what lands on their island. The app's own list of ideas is not here.
 
 export const IDEA_IDS = [
   "tacos", "stars", "books", "pier", "picnic", "arcade", "music", "movie",

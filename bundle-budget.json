@@ -3,6 +3,7 @@
   "defaultKb": 210,
   "routes": {
     "/": 260,
+    "/concepts/island": 260,
     "/dashboard": 260,
     "/invite/[recipient]": 285,
     "/plan/[id]": 230

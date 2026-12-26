@@ -1,6 +1,6 @@
 "use client";
 
-import { GIFTS, type GiftId } from "@/lib/landing-ideas";
+import { GIFTS, type GiftId } from "@/lib/island-ideas";
 import { field, primary, sheet, title } from "./ui";
 
 export const ENGRAVING_LIMIT = 18;
@@ -8,15 +8,14 @@ export const ENGRAVING_LIMIT = 18;
 type KeepsakeProps = {
   gift: GiftId;
   words: string;
-  /** What became of a vote for the one on show. */
-  vote: "sending" | "saved" | "failed" | null;
+  voted: boolean;
   onGift: (id: GiftId) => void;
   onWords: (words: string) => void;
   onVote: (id: GiftId) => void;
 };
 
-/** Nothing here is on sale. The vote decides what gets made first. */
-export function Keepsake({ gift, words, vote, onGift, onWords, onVote }: KeepsakeProps) {
+/** Nothing here is on sale, and a vote stays on the page. */
+export function Keepsake({ gift, words, voted, onGift, onWords, onVote }: KeepsakeProps) {
   const shown = GIFTS.find((one) => one.id === gift)!;
   return (
     <div className="flex flex-1 flex-col justify-end lg:max-w-[31rem] lg:justify-center">
@@ -52,15 +51,11 @@ export function Keepsake({ gift, words, vote, onGift, onWords, onVote }: Keepsak
             className={field}
           />
         </label>
-        <button type="button" onClick={() => onVote(gift)} aria-pressed={vote === "saved"} className={`${primary} mt-3 w-full px-5`}>
-          {vote === "saved" ? "Noted. Thank you!" : vote === "sending" ? "Sending…" : "I'd buy this one"}
+        <button type="button" onClick={() => onVote(gift)} aria-pressed={voted} className={`${primary} mt-3 w-full px-5`}>
+          {voted ? "Good pick!" : "I'd buy this one"}
         </button>
         <p role="status" className="mt-2.5 text-center text-sm font-bold text-muted">
-          {vote === "failed"
-            ? "That didn't go through. Tap it again to send it."
-            : vote === "saved"
-              ? "Got it. This one isn't on sale yet."
-              : "Not on sale yet. We're counting votes."}
+          This is a concept. Nothing here is on sale.
         </p>
       </div>
     </div>

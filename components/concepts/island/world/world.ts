@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { IDEA_IDS, IDEAS, type GiftId, type IdeaId } from "@/lib/landing-ideas";
+import { IDEA_IDS, IDEAS, type GiftId, type IdeaId } from "@/lib/island-ideas";
 import { C, Kit, heartGeometry, puffyHeart } from "./kit";
 import { buildBooth, buildPalm, buildPerson, buildTree, placeBuilders, type BuiltPlace } from "./places";
 import { mix, Sky, smooth } from "./sky";

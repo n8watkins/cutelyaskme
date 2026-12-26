@@ -1,7 +1,7 @@
-// Redraws the landing page's still pictures from the same 3D models the page
+// Redraws the island concept's still pictures from the same 3D models the page
 // uses: one per date idea for the swipe cards, and the island for browsers
-// without WebGL. Run it after changing components/landing/world:
-//   node scripts/landing-art.mjs
+// without WebGL. Run it after changing components/concepts/island/world:
+//   node scripts/island-art.mjs
 // CHROMIUM_PATH points it at a browser other than Playwright's own.
 
 import { mkdir, writeFile } from "node:fs/promises";
@@ -10,12 +10,12 @@ import { chromium } from "@playwright/test";
 import { build } from "esbuild";
 
 const root = path.resolve(import.meta.dirname, "..");
-const out = path.join(root, "public/assets/landing");
+const out = path.join(root, "public/assets/island");
 
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      import { ALL_PLACES, drawIsland, drawPlace } from "./components/landing/world/world";
+      import { ALL_PLACES, drawIsland, drawPlace } from "./components/concepts/island/world/world";
       window.art = async () => {
         const picture = (canvas) => canvas.toDataURL("image/webp", 0.88);
         const pictures = Object.fromEntries(ALL_PLACES.map((id) => [id, picture(drawPlace(id, 400))]));

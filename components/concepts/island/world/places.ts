@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { IdeaId } from "@/lib/landing-ideas";
+import type { IdeaId } from "@/lib/island-ideas";
 import { C, Kit } from "./kit";
 
 // Each place faces +z (outward, toward the path and the camera) and stands on

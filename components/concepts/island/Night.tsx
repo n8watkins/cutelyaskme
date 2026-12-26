@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef } from "react";
-import { ideaById, type IdeaId } from "@/lib/landing-ideas";
+import { ideaById, type IdeaId } from "@/lib/island-ideas";
 import { sheet } from "./ui";
 
 const TIMES = ["5:30 PM", "7:15 PM", "9:40 PM"];

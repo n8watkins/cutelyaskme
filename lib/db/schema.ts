@@ -336,25 +336,6 @@ export const placeCache = sqliteTable("place_cache", {
   expiresAt: text("expires_at").notNull(),
 });
 
-// What visitors to the landing page say they want from a date: one row per page
-// visit, keyed by a random id the page makes up. No account, name, email or
-// address is stored with it. Written by POST /api/wishes, read by
-// scripts/wishes-report.mjs.
-export const dateWishes = sqliteTable("date_wishes", {
-  id: text("id").primaryKey(),
-  loved: text("loved", { mode: "json" }).$type<string[]>().notNull(),
-  passed: text("passed", { mode: "json" }).$type<string[]>().notNull(),
-  bestPart: text("best_part"),
-  gift: text("gift"),
-  note: text("note"),
-  createdAt: text("created_at")
-    .notNull()
-    .default(sql`(datetime('now'))`),
-  updatedAt: text("updated_at")
-    .notNull()
-    .default(sql`(datetime('now'))`),
-});
-
 export type ItineraryJson = {
   title: string;
   summary: string;

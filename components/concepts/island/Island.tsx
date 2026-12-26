@@ -4,10 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } 
 import { useHydratedReducedMotion } from "@/components/date-planner/useHydratedReducedMotion";
 import { BUILDER_URL, DEMO_ASK_PATH, PORTFOLIO_URL, WAITLIST_URL } from "@/lib/landing";
 import {
-  BEST_PARTS, DEFAULT_NIGHT, IDEAS, planNight, readDateType,
+  BEST_PARTS, DEFAULT_NIGHT, planNight, readDateType,
   type BestPartId, type GiftId, type IdeaId,
-} from "@/lib/landing-ideas";
-import { IDEA_LIMIT, joinIdeas } from "@/lib/wishes";
+} from "@/lib/island-ideas";
 import { AskCard } from "./AskCard";
 import { Booth } from "./Booth";
 import { IdeaDeck } from "./IdeaDeck";
@@ -18,28 +17,24 @@ import { chip, display, field, flight, half, lastPanel, lead, legible, panel, pr
 import { useScrollWorld } from "./useScrollWorld";
 import type { ScrollState, World } from "./world/world";
 
-export type LandingProps = {
-  /** Folder of the pictures made by scripts/landing-art.mjs. */
+type IslandProps = {
+  /** Folder of the pictures made by scripts/island-art.mjs. */
   art?: string;
   /** Put in front of links into the app. */
   site?: string;
-  /** Where picks are sent. Null keeps them on the page. */
-  wishes?: string | null;
 };
 
-/** One save, and which answers it carried. */
-type Save = { body: string; ideas: string[]; vote: GiftId | null };
-
+const IDEA_LIMIT = 240;
 const BOOTH = 4;
 const toneOf = ({ index, t, local }: ScrollState) =>
   (index === 3 && (local > 0.34 || t > 0)) || index === BOOTH || (index === 5 && t < 0.62) ? "night" : "day";
 
 /**
- * The landing page: one date, from first idea to keepsake, on one small island.
- * The visitor builds it by swiping, scrolling plays the evening, and what they
- * chose is what we learn (POST /api/wishes).
+ * A saved concept for the home page: one date, from first idea to keepsake, on
+ * one small 3D island. The visitor builds it by swiping, and scrolling plays the
+ * evening. Nothing they choose leaves the page.
  */
-export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wishes" }: LandingProps) {
+export function Island({ art = "/assets/island/", site = "" }: IslandProps) {
   const still = useHydratedReducedMotion();
   const root = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -51,9 +46,7 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
   const [picks, setPicks] = useState<{ id: IdeaId; yes: boolean }[]>([]);
   const [bestPart, setBestPart] = useState<BestPartId | null>(null);
   const [draft, setDraft] = useState("");
-  const [ideas, setIdeas] = useState<string[]>([]);
-  const [saved, setSaved] = useState<Save | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [idea, setIdea] = useState("");
   const [name, setName] = useState("");
   const [stop, setStop] = useState(0);
   const [near, setNear] = useState(0);
@@ -72,7 +65,6 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
   const type = readDateType(loved);
   const who = name.trim();
   const nightKey = night.join();
-  const idea = ideas.at(-1);
   const shots = taken?.frames ?? null;
   const frames = useMemo(() => (own.length ? [...own, ...(shots ?? []).slice(own.length)] : shots), [own, shots]);
 
@@ -159,64 +151,6 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
     };
   }, [near, stage, taken, night, nightKey, art]);
 
-  // ——— What people want ———
-
-  const wish = useRef({ id: "", next: null as Save | null, sent: "", busy: false, swipes: 0, round: null as { loved: IdeaId[]; passed: IdeaId[] } | null });
-  const send = useCallback(async (leaving = false) => {
-    const held = wish.current;
-    // One at a time, so a save stuck on a weak signal can't land on top of a newer one.
-    if (!wishes || (held.busy && !leaving)) return;
-    held.busy = true;
-    while (held.next && held.next.body !== held.sent) {
-      const save = held.next;
-      held.sent = save.body;
-      // keepalive lets the last one finish while the page is closing.
-      const ok = await fetch(wishes, { method: "POST", headers: { "Content-Type": "application/json" }, body: save.body, keepalive: true })
-        .then((answer) => answer.ok, () => false);
-      if (held.sent !== save.body) {
-        // A newer one went out as the visitor left. This one may have landed after it, so send that again.
-        held.sent = "";
-      } else if (ok) {
-        setFailed(false);
-        setSaved(save);
-        setDraft((now) => (now.trim() === save.ideas.at(-1) ? "" : now));
-      } else {
-        // The next answer, or leaving the page, tries again.
-        held.sent = "";
-        if (held.next?.body === save.body) {
-          setFailed(true);
-          break;
-        }
-      }
-    }
-    held.busy = false;
-  }, [wishes]);
-  useEffect(() => {
-    const held = wish.current;
-    // Halfway through the deck there's more to come. An answer goes right away.
-    const swiping = held.swipes !== picks.length && picks.length < IDEAS.length;
-    held.swipes = picks.length;
-    // After "Start over", the finished round counts until the next one is finished.
-    if (picks.length === IDEAS.length) held.round = null;
-    const round = held.round ?? { loved, passed };
-    if (round.loved.length + round.passed.length + ideas.length === 0 && !bestPart && !vote) {
-      // They took it all back.
-      held.next = null;
-      return;
-    }
-    held.id ||= crypto.randomUUID();
-    held.next = { body: JSON.stringify({ id: held.id, ...round, bestPart, gift: vote, note: joinIdeas(ideas) || null }), ideas, vote };
-    const wait = window.setTimeout(() => send(), swiping ? 8000 : 250);
-    return () => window.clearTimeout(wait);
-  }, [picks, loved, passed, bestPart, vote, ideas, send]);
-  useEffect(() => {
-    const leave = () => {
-      if (document.hidden) send(true);
-    };
-    document.addEventListener("visibilitychange", leave);
-    return () => document.removeEventListener("visibilitychange", leave);
-  }, [send]);
-
   // ——— Turning the island by hand ———
 
   // Zoomed in, a finger moves the view instead of the cards and the island. A hair
@@ -258,7 +192,7 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
    */
   async function save(picture: HTMLCanvasElement, file: string) {
     const byHand = () => setKeep(picture.toDataURL("image/png"));
-    const blob = wishes ? await new Promise<Blob | null>((done) => picture.toBlob(done, "image/png")) : null;
+    const blob = await new Promise<Blob | null>((done) => picture.toBlob(done, "image/png"));
     if (!blob) return byHand();
     if (matchMedia("(pointer: coarse)").matches) {
       const asFile = new File([blob], file, { type: "image/png" });
@@ -322,10 +256,7 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
               live={stage === "live"}
               onChoose={(id, yes) => setPicks((all) => [...all, { id, yes }])}
               onUndo={() => setPicks((all) => all.slice(0, -1))}
-              onRestart={() => {
-                wish.current.round = { loved, passed };
-                setPicks([]);
-              }}
+              onRestart={() => setPicks([])}
               onDone={() => {
                 goTo("reflect");
                 document.querySelector<HTMLElement>("#reflect h2")?.focus({ preventScroll: true });
@@ -371,10 +302,8 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
                   event.preventDefault();
                   const words = draft.trim();
                   if (!words) return;
-                  setFailed(false);
-                  if (words === idea) send();
-                  else setIdeas((all) => [...all, words]);
-                  if (!wishes || (words === idea && saved?.ideas === ideas)) setDraft("");
+                  setIdea(words);
+                  setDraft("");
                   world.current?.releaseLantern();
                 }}
               >
@@ -384,15 +313,7 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
                   <button type="submit" className={`${primary} px-5`}>Send</button>
                 </div>
                 <p role="status" className="mt-2 min-h-5 text-balance text-sm font-bold break-words text-muted">
-                  {!idea
-                    ? "We read these. Leave names out of it."
-                    : !wishes
-                      ? "Thank you. This preview doesn't save it."
-                      : saved?.ideas === ideas
-                        ? `Thank you. “${idea}” is on our list.`
-                        : failed
-                          ? "That didn't go through. Press Send to try again."
-                          : "Sending…"}
+                  {idea ? `“${idea}” would look good on an island.` : "This is a concept, so nothing you type is sent."}
                 </p>
               </form>
             </div>
@@ -436,13 +357,11 @@ export function Landing({ art = "/assets/landing/", site = "", wishes = "/api/wi
             <Keepsake
               gift={gift}
               words={words}
-              vote={vote !== gift ? null : !wishes || saved?.vote === vote ? "saved" : failed ? "failed" : "sending"}
+              voted={vote === gift}
               onGift={setGift}
               onWords={setWords}
               onVote={(id) => {
-                setFailed(false);
                 setVote(id);
-                if (id === vote) send();
                 navigator.vibrate?.(14);
               }}
             />

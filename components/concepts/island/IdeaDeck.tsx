@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { IDEAS, type Idea, type IdeaId } from "@/lib/landing-ideas";
+import { IDEAS, type Idea, type IdeaId } from "@/lib/island-ideas";
 import { primary, quiet, secondary } from "./ui";
 
 type Throw = { key: number; idea: Idea; yes: boolean; x: number };
@@ -176,7 +176,7 @@ export function IdeaDeck({ art, loved, passed, still, live, onChoose, onUndo, on
 
       <div className="mx-auto mt-1 flex max-w-md flex-wrap items-center justify-between text-ink lg:mx-0">
         <p className={`px-1 text-sm font-bold text-muted ${top ? "shrink-0" : "flex-1 basis-24"}`}>
-          {top ? `${seen + 1} of ${IDEAS.length}` : "Your name is never saved."}
+          {top ? `${seen + 1} of ${IDEAS.length}` : "Nothing here is saved."}
         </p>
         {seen > 0 ? (
           <div className="flex shrink-0">
@@ -205,7 +205,7 @@ export function IdeaDeck({ art, loved, passed, still, live, onChoose, onUndo, on
             </button>
           </div>
         ) : (
-          <p className="flex min-h-11 flex-1 basis-32 items-center justify-end text-balance text-right text-sm font-bold text-muted">We save your swipes, never your name.</p>
+          <p className="flex min-h-11 flex-1 basis-32 items-center justify-end text-balance text-right text-sm font-bold text-muted">This is a concept. Nothing is saved.</p>
         )}
       </div>
       <p className="sr-only" role="status">{said}</p>

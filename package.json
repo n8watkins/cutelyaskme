@@ -23,7 +23,6 @@
     "cf-typegen": "wrangler types --env-interface CloudflareEnv --strict-vars=false cloudflare-env.d.ts",
     "lint": "eslint",
     "db:migrate": "dotenv -e .env.local -- node scripts/migrate.mjs",
-    "wishes": "dotenv -e .env.local -- node scripts/wishes-report.mjs",
     "db:migrate:validate-copy": "node scripts/validate-migration-copy.mjs",
     "test": "vitest run",
     "test:e2e": "playwright test",
