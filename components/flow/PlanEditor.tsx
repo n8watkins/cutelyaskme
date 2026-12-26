@@ -1,11 +1,12 @@
 "use client";
 
 import { useId, useState } from "react";
+import { isOpen } from "@/lib/flow/places";
 import { canStartAt, costUpTo, dropStop, startPlanAt, swapPlace, type PlanSetting } from "@/lib/flow/plan";
 import { dayName, monthDay, splitTime } from "@/lib/flow/times";
 import type { Place, Plan, PlanStop } from "@/lib/flow/types";
 import type { DateMode } from "@/lib/flow/views";
-import { clock, costText, ideaInText, ideaName, reasonText, tripText } from "@/lib/flow/words";
+import { clock, costText, hoursText, ideaInText, ideaName, reasonText, tripText } from "@/lib/flow/words";
 import type { LookId } from "@/lib/looks";
 import { PRICE_LABELS } from "@/lib/venues";
 import { Icon } from "./icons";
@@ -124,8 +125,10 @@ export function PlanEditor({
   );
 }
 
-function priceOf(place: Place) {
-  return `${PRICE_LABELS[place.priceLevel]}${place.rating > 0 ? `, ${place.rating.toFixed(1)} stars` : ""}`;
+function priceOf({ priceLevel, rating, reviews }: Place) {
+  if (rating === 0) return PRICE_LABELS[priceLevel];
+  const from = reviews ? ` (${reviews.toLocaleString("en-US")})` : "";
+  return `${PRICE_LABELS[priceLevel]}, ${rating.toFixed(1)} stars${from}`;
 }
 
 function Stop({
@@ -142,7 +145,9 @@ function Stop({
   onDrop: (() => void) | null;
 }) {
   const [open, setOpen] = useState(false);
-  const { place, others } = stop;
+  const { place } = stop;
+  const hours = hoursText(stop);
+  const others = stop.others.filter((other) => isOpen(other, stop.start, stop.end));
   return (
     <li>
       {stop.hop ? (
@@ -164,6 +169,11 @@ function Stop({
               <span className="block text-[0.95rem] text-[var(--faint)]">
                 {place.address}. {priceOf(place)}
               </span>
+              {hours ? (
+                <span className={`block text-[0.95rem] ${hours.shut ? "font-black text-[var(--ink)]" : "text-[var(--faint)]"}`}>
+                  {hours.text}
+                </span>
+              ) : null}
             </p>
           ) : null}
           {stop.from === "us" ? (

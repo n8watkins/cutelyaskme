@@ -48,7 +48,11 @@ export type AskerHalf = { picks: string[]; times: TimeKey[]; area: Area; reach: 
 /** About how many minutes each of them needs to get somewhere. */
 export type Trip = { asker: number; asked: number };
 
-export type Place = Venue & { away: Trip };
+export type Place = Omit<Venue, "hours"> & {
+  away: Trip;
+  /** When it's open that day, in minutes after midnight. Left out when we don't know. */
+  open?: { start: number; end: number }[];
+};
 
 /** Whose idea a stop was. "us" is something small we added to round it off. */
 export type From = "both" | "asker" | "asked" | "us";
@@ -92,6 +96,9 @@ export type Plan = {
 };
 
 /** Something they wanted that didn't make it into any plan, and why. */
-export type LeftOut = { id: string; why: "time" | "season" | "needs" | "place" | "far" | "room" };
+export type LeftOut = {
+  id: string;
+  why: "time" | "season" | "needs" | "place" | "closed" | "failed" | "far" | "room";
+};
 
 export type Wanted = { activity: Activity; from: From };

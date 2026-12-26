@@ -1,9 +1,10 @@
 import { getActivity, type Activity } from "../activities";
 import { nearestArea } from "../areas";
 import type { LatLng } from "../geo";
+import { dayIndexFromDate, openAround } from "../hours";
 import type { Venue } from "../venues";
 import { bestStart, makeIdeas, wantedBy, type Idea } from "./ideas";
-import { choosePlaces, detour, hopsOf, middleOf, rankPlaces, searchMiles, tripTo, type Side } from "./places";
+import { choosePlaces, detour, hopsOf, isOpen, middleOf, rankPlaces, searchMiles, tripTo, type Side } from "./places";
 import { skyOver, type Sky } from "./sky";
 import { dayName, getPart, sharedTimes, splitTime, timeKey } from "./times";
 import type { Answer, AskerHalf, LeftOut, Need, Place, Plan, PlanStop, Reason, TimeKey, Wanted } from "./types";
@@ -84,6 +85,11 @@ export function draftPlans(input: PlanInput): Draft {
   return { input, ideas, searches: [...searches.values()], leftOut };
 }
 
+/** A place with what matters on one day: when it's open, and how far it is for each of them. */
+function onDay({ hours, ...place }: Venue, date: string, away: Place["away"]): Place {
+  return hours?.length ? { ...place, away, open: openAround(hours, dayIndexFromDate(date)!) } : { ...place, away };
+}
+
 /** How many more minutes on the road a stop is worth. */
 function worth(stop: Wanted, stops: readonly Wanted[]): number {
   if (stop.from === "us") return 12;
@@ -96,6 +102,8 @@ function worth(stop: Wanted, stops: readonly Wanted[]): number {
 export function finishPlans(
   draft: Draft,
   places: Readonly<Record<string, readonly Venue[] | undefined>>,
+  /** Ideas whose places couldn't be looked up just now. */
+  failed: readonly string[] = [],
 ): { plans: Plan[]; leftOut: LeftOut[] } {
   const { input } = draft;
   const asker = sideOf(input.asker);
@@ -104,46 +112,62 @@ export function finishPlans(
   const full: Plan[] = [];
   /** Down to one stop, because the others were nowhere near it. */
   const thin: Plan[] = [];
-  const dropped = new Map<string, "place" | "far">();
-  const choices = (stop: Wanted) =>
-    places[stop.activity.id]?.map((place): Place => ({ ...place, away: tripTo(place, asker, asked) })) ?? null;
+  const dropped = new Map<string, LeftOut["why"]>();
 
   draft.ideas.forEach((idea, index) => {
-    // A stop we found no place for drops out. A plan needs something left in it.
-    let stops = idea.stops.filter(({ activity }) => {
-      const lookedUp = activity.find.by === "google" || activity.find.by === "map";
-      const found = !lookedUp || (places[activity.id]?.length ?? 0) > 0;
-      if (!found) dropped.set(activity.id, "place");
-      return found;
-    });
-    if (!stops.some((stop) => stop.from !== "us")) return;
-
-    // So does one that has them driving all over town, until the rest is close together.
-    let chosen = choosePlaces(stops.map(choices), asker, asked);
-    for (;;) {
-      const over = stops.map((stop, at) => detour(chosen, at) - worth(stop, stops));
-      const most = Math.max(...over);
-      if (most <= 0) break;
-      const far = over.indexOf(most);
-      if (!dropped.has(stops[far].activity.id)) dropped.set(stops[far].activity.id, "far");
-      stops = stops.filter((_, at) => at !== far);
-      chosen = choosePlaces(stops.map(choices), asker, asked);
+    const { date } = splitTime(idea.time);
+    /** What there is for each stop, and null for one that needs no place. */
+    const choices = new Map(
+      idea.stops.map(({ activity }): [string, Place[] | null] => {
+        const lookedUp = activity.find.by === "google" || activity.find.by === "map";
+        const found = places[activity.id] ?? [];
+        return [activity.id, lookedUp ? found.map((place) => onDay(place, date, tripTo(place, asker, asked))) : null];
+      }),
+    );
+    let stops = [...idea.stops];
+    const drop = (id: string, why: LeftOut["why"]) => {
+      if (!dropped.has(id)) dropped.set(id, why);
+      stops = stops.filter((stop) => stop.activity.id !== id);
+    };
+    for (const { activity } of idea.stops) {
+      if (choices.get(activity.id)?.length === 0) drop(activity.id, failed.includes(activity.id) ? "failed" : "place");
     }
 
-    const plan = lay(
-      idea.time,
-      stops.map((stop, at) => ({
-        id: stop.activity.id,
-        from: stop.from,
-        place: chosen[at],
-        others: rankPlaces(choices(stop) ?? [], asker, asked)
-          .filter((place) => place.id !== chosen[at]?.id)
-          .slice(0, 3),
-      })),
-      input,
-      sky,
-      idea.start,
-    );
+    let plan: Omit<Plan, "id">;
+    for (;;) {
+      // A plan needs something in it that one of them asked for.
+      if (!stops.some((stop) => stop.from !== "us")) return;
+      const chosen = choosePlaces(stops.map((stop) => choices.get(stop.activity.id)!), asker, asked);
+
+      // A stop that has them driving all over town goes, until the rest is close together.
+      const over = stops.map((stop, at) => detour(chosen, at) - worth(stop, stops));
+      const most = Math.max(...over);
+      if (most > 0) {
+        drop(stops[over.indexOf(most)].activity.id, "far");
+        continue;
+      }
+
+      plan = lay(
+        idea.time,
+        stops.map((stop, at) => ({ id: stop.activity.id, from: stop.from, place: chosen[at], others: [] })),
+        input,
+        sky,
+        idea.start,
+      );
+      // So do the places that are closed when they'd get there.
+      const shut = plan.stops.find((stop) => stop.place && !isOpen(stop.place, stop.start, stop.end));
+      if (!shut) break;
+      const open = choices.get(shut.id)!.filter((place) => isOpen(place, shut.start, shut.end));
+      choices.set(shut.id, open);
+      if (open.length === 0) drop(shut.id, "closed");
+    }
+    plan.stops = plan.stops.map((stop) => ({
+      ...stop,
+      others: rankPlaces(choices.get(stop.id) ?? [], asker, asked)
+        .filter((place) => place.id !== stop.place?.id && isOpen(place, stop.start, stop.end))
+        .slice(0, 3),
+    }));
+
     const lost = stops.length === 1 && idea.stops.length > 1;
     const same = (other: Plan) =>
       (lost || other.time === plan.time) &&

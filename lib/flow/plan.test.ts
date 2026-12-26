@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { getActivity } from "../activities";
 import { AREAS } from "../areas";
 import { haversineMiles } from "../geo";
+import type { OpenSlot } from "../hours";
 import type { Venue } from "../venues";
 import { choosePlaces, middleOf, tripTo } from "./places";
 import {
@@ -147,6 +148,61 @@ describe("making plans", () => {
     for (const plan of plans) expect(ids(plan)).not.toContain("mini-golf");
     expect(leftOut).toContainEqual({ id: "mini-golf", why: "place" });
   });
+
+  it("tells a search that failed from one that found nothing", () => {
+    const draft = draftPlans(input());
+    const { leftOut } = finishPlans(draft, pretendToSearch(draft, ["mini-golf"]), ["mini-golf"]);
+    expect(leftOut).toContainEqual({ id: "mini-golf", why: "failed" });
+  });
+});
+
+describe("opening hours", () => {
+  /** Open on every day at the same times. */
+  const daily = (start: string, end: string): OpenSlot[] =>
+    Array.from({ length: 7 }, (_, day) => ({ day, start, end, is_overnight: end <= start }));
+
+  /** What a search finds, with opening hours for some of it. */
+  function withHours(hours: (place: Venue, index: number) => OpenSlot[] | undefined, given = input()) {
+    const draft = draftPlans(given);
+    const found = Object.entries(pretendToSearch(draft)).map(([id, places]) => [
+      id,
+      places.map((place, index) => ({ ...place, hours: hours(place, index) })),
+    ]);
+    return { draft, ...finishPlans(draft, Object.fromEntries(found)) };
+  }
+
+  it("never sends them somewhere that's closed, and never offers it either", () => {
+    // Half of the places only open for breakfast.
+    const { plans } = withHours((_, index) => (index % 2 ? daily("0700", "0900") : daily("1100", "0200")));
+    expect(plans).toHaveLength(3);
+    for (const stop of plans.flatMap((plan) => plan.stops)) {
+      for (const place of [stop.place!, ...stop.others]) expect(place.id).toMatch(/-[024]$/);
+    }
+  });
+
+  it("drops a stop when all of its places are closed, and says so", () => {
+    const { plans, leftOut } = withHours((place) => (place.id.startsWith("mini-golf") ? daily("0700", "0900") : undefined));
+    expect(plans.length).toBeGreaterThan(0);
+    for (const plan of plans) expect(ids(plan)).not.toContain("mini-golf");
+    expect(leftOut).toContainEqual({ id: "mini-golf", why: "closed" });
+  });
+
+  it("knows a day off", () => {
+    // Closed on Saturdays, so what is left of the weekend is Sunday.
+    const { plans } = withHours(() => daily("0800", "2300").filter((slot) => slot.day !== 5));
+    expect(plans.length).toBeGreaterThan(0);
+    for (const plan of plans) expect(plan.time).toBe(SUN_AFTERNOON);
+  });
+
+  it("keeps only the plan's own day, and trusts a place whose hours nobody knows", () => {
+    const { plans } = withHours((_, index) => (index % 2 ? undefined : daily("1100", "0200")));
+    const places = plans.flatMap((plan) => plan.stops.flatMap((stop) => [stop.place!, ...stop.others]));
+    expect(places.some((place) => !place.open)).toBe(true);
+    for (const place of places) {
+      expect(place).not.toHaveProperty("hours");
+      if (place.open) expect(place.open).toContainEqual({ start: 660, end: 1560 });
+    }
+  });
 });
 
 describe("when the places are far apart", () => {
@@ -275,6 +331,22 @@ describe("somewhere in between", () => {
       { area: SANTA_MONICA, reach: 30 },
     );
     expect(chosen?.id).toBe("fair");
+  });
+
+  it("believes 900 people over three", () => {
+    const place = (id: string, rating: number, reviews: number): Venue => ({
+      id,
+      name: id,
+      address: "",
+      rating,
+      reviews,
+      priceLevel: 2,
+      lat: SILVER_LAKE.lat,
+      lng: SILVER_LAKE.lng,
+    });
+    const both = { area: SILVER_LAKE, reach: 30 } as const;
+    const [chosen] = choosePlaces([[place("perfect", 5, 3), place("loved", 4.6, 900)]], both, both);
+    expect(chosen?.id).toBe("loved");
   });
 
   it("tells each of them how long it takes, and admits when it's too far", () => {
