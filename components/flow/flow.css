@@ -210,6 +210,30 @@
   height: var(--bar);
 }
 
+/* Held sideways, the question goes next to the back button. */
+@media (max-height: 30rem) and (min-width: 30rem) {
+  .flow-head:has(button) {
+    position: relative;
+    z-index: 1;
+  }
+
+  .flow-head:has(button) + .passed {
+    margin-top: calc(-0.92 * var(--bar));
+  }
+
+  .flow-head:has(button) + .passed > h1 {
+    margin-inline: 3.5rem 6rem;
+  }
+
+  .flow-head:has(button) + .passed > h1 + p {
+    margin-left: 3.5rem;
+  }
+
+  .flow-head:has(button) + .passed > h1 + .flow-body {
+    margin-top: 1.5rem;
+  }
+}
+
 .flow-body {
   margin-top: var(--gap);
 }
