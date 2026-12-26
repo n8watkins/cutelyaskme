@@ -1,7 +1,7 @@
 import { seasonsOn, type Season } from "./activities";
 
 // The looks someone can dress their ask in. The colors and the pattern behind
-// each one live in src/app/globals.css under [data-look="<id>"], and pictures
+// each one live in components/flow/flow.css under [data-look="<id>"], and pictures
 // drawn for a look go in public/art/looks/<id>/ (see art/STYLE_GUIDE.md).
 //
 // Ids are saved with every ask, so a look can be renamed or recolored, but an
