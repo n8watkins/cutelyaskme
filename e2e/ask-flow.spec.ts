@@ -165,6 +165,7 @@ test.describe("answering an ask", () => {
     const ask = await anAsk();
     await page.goto(ask.path);
     await expect(page).toHaveTitle("Alex has a question for you - Cutely Ask Me");
+    await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /\/art\/share\/matcha-ask\.png$/);
     await expectNothingWide(page);
     await page.getByRole("button", { name: "Yes!" }).click();
 
