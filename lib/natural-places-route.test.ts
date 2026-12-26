@@ -76,9 +76,11 @@ describe.sequential("GET /api/natural-places", () => {
     state.keptFor.clear();
     state.reserved = 0;
     state.used = [];
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
   });
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it("answers with named places first, then the closest, and names what it can", async () => {

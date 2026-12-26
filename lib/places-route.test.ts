@@ -91,9 +91,11 @@ describe.sequential("GET /api/places", () => {
     state.reserved = [];
     state.used = [];
     process.env.GOOGLE_PLACES_API_KEY = "test-key";
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
   });
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it("answers with the places, best rated first, filling in what Google left out", async () => {
@@ -101,6 +103,19 @@ describe.sequential("GET /api/places", () => {
     const response = await search({ q: "coffee", location: "Austin" });
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ venues: VENUES, hasMore: false });
+  });
+
+  it("adds the number of ratings and the hours when Google has them, and changes nothing else", async () => {
+    const more = {
+      userRatingCount: 57,
+      regularOpeningHours: { periods: [{ open: { day: 1, hour: 8, minute: 0 }, close: { day: 1, hour: 16, minute: 30 } }] },
+      businessStatus: "CLOSED_TEMPORARILY",
+    };
+    mockGoogle(() => Response.json({ places: [{ ...CAFES[2], ...more }] }));
+    const { venues } = await (await search({ q: "coffee", location: "Austin" })).json();
+    expect(venues).toEqual([
+      { ...VENUES[0], reviews: 57, hours: [{ day: 0, start: "0800", end: "1630", is_overnight: false }] },
+    ]);
   });
 
   it("asks Google for twenty places near the words that were typed", async () => {

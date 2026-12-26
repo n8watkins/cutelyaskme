@@ -1,3 +1,5 @@
+import type { OpenSlot } from "./hours";
+
 export type Venue = {
   id: string;
   name: string;
@@ -7,6 +9,10 @@ export type Venue = {
   lat: number;
   lng: number;
   imageUrl?: string;
+  /** How many people rated it. Absent when we weren't told. */
+  reviews?: number;
+  /** When it's open. Absent when we weren't told. */
+  hours?: OpenSlot[];
   /** "custom" = a hand-dropped map pin (A5); absent = Google Places/OSM result */
   source?: "custom";
 };

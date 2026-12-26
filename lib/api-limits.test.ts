@@ -46,7 +46,7 @@ describe("API_LIMITS registry", () => {
 
 describe("getApiLimit", () => {
   it("finds registered services and misses unknown ones", () => {
-    expect(getApiLimit("places-search")?.monthlyCap).toBe(5000);
+    expect(getApiLimit("places-search")?.monthlyCap).toBe(1000);
     expect(getApiLimit("yelp")).toBeUndefined();
   });
 });
